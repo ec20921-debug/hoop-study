@@ -1028,9 +1028,27 @@ function calcAllowance(st, ym, today, cfg) {
     // おこづかいの手応え：基本ミッションを決めるたびに BIG WIN までの残りを知らせる
     const left = ALLOWANCE.bigWinMissions - stdCount(d);
     if (ALLOWANCE.stdMissions.includes(id) && left > 0) { sfx.coin(); toast(`💰 あと ${left}つで おこづかい +${ALLOWANCE.bigWin}円！`, 2600); }
-    // 「もう おわった」で おした時、きょうの 🔥（5ふん）が まだなら、つぎは タイマーで と 1回だけ しらせる
+    // 「もう おわった」で おした時、きょうの 🔥（5ふん）が まだなら、その場で ライブに さそう（1日1回）
+    // 2026-12-01：11/28 の しらせ（トースト）の あとも タイマー 0日・分数 0 → 紙の あとに アプリを ひらく 流れに 合わせて、「いま ライブで あと◯ふん」を 1タップに する（数え方は かえない）
     const need = asked === 'done' ? needMin() : 0;
-    if (need) toast(`🔥 きょうの じかんは あと ${need}ふん。つぎの ミッションは「いまから やる」で タイマーを つけてね`, 4200);
+    if (need) await liveNudge(need);
+  }
+  // 紙の しゅくだいを「もう おわった」で つけた あとの さそい。ライブ（ゲームの じかんは 🔥に 入る）へ 1タップで つなぐ
+  let liveNudgeDay = '';
+  async function liveNudge(need) {
+    if (liveNudgeDay === todayStr()) { toast(`🔥 きょうの じかんは あと ${need}ふん。🎤 ライブで つけよう`, 3600); return; }
+    liveNudgeDay = todayStr();
+    let go = false;
+    await overlay(`<div class="tut"><div class="tut-e">🔥</div><div class="tut-t">しゅくだい おつかれさま！</div>
+      <p style="margin:6px 0 14px;line-height:1.7">きょうの 🔥まで あと <b>${need}ふん</b>。<br>「もう おわった」は じかんに 入らないから、<br>🎤 ライブで ${need}ふん うたうと 🔥が つくよ</p>
+      <button class="bigbtn live" data-nx="live">🎤 いまから ライブ<small>ゲームが つぎつぎ はじまるよ（あと ${need}ふん）</small></button>
+      <button class="btn ghost" style="width:100%;margin-top:12px" data-nx="x">また こんど</button></div>`, {
+      closeOnTap: false, cls: 'solid',
+      onMount: (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-nx]'); if (!b) return; go = b.dataset.nx === 'live'; if (go) liveUnlock(); sfx.tap(); close(); }),
+    });
+    if (!go) return;
+    if (document.querySelector('.ov')) { toast('🎤 ホームの「ライブ スタート」から はじめてね', 3000); return; }
+    liveStart();
   }
   // きょうの 🔥（勉強した日・れんぞく）まで あと何分か。ルールが まだの日や、もう とどいた日は 0
   function needMin() {
