@@ -1041,11 +1041,13 @@ function calcAllowance(st, ym, today, cfg) {
     let go = false;
     await overlay(`<div class="tut"><div class="tut-e">🔥</div><div class="tut-t">しゅくだい おつかれさま！</div>
       <p style="margin:6px 0 14px;line-height:1.7">きょうの 🔥まで あと <b>${need}ふん</b>。<br>「もう おわった」は じかんに 入らないから、<br>🎤 ライブで ${need}ふん うたうと 🔥が つくよ</p>
-      <button class="bigbtn live" data-nx="live">🎤 いまから ライブ<small>ゲームが つぎつぎ はじまるよ（あと ${need}ふん）</small></button>
+      <button class="bigbtn live" data-nx="live">🎤 いまから ライブ<small>1きょくめは 🇰🇷 かんこくご ラッシュ（あと ${need}ふん）</small></button>
       <button class="btn ghost" style="width:100%;margin-top:12px" data-nx="x">また こんど</button></div>`, {
       closeOnTap: false, cls: 'solid',
       onMount: (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-nx]'); if (!b) return; go = b.dataset.nx === 'live'; if (go) liveUnlock(); sfx.tap(); close(); }),
     });
+    // さそいを 見たか・おしたかを その日の きろくに のこす（2026-12-04〜・分析で 効いたか 見るため。ポイント・数え方には つかわない）
+    day().nz = go ? 'go' : 'x'; save();
     if (!go) return;
     if (document.querySelector('.ov')) { toast('🎤 ホームの「ライブ スタート」から はじめてね', 3000); return; }
     liveStart();
@@ -2727,7 +2729,8 @@ function calcAllowance(st, ym, today, cfg) {
   // きょくの ならび：はじめは「できる」ものから（けいさんは レベルに 合わせた 問題・カードあわせ）。2しゅう目からは まぜる
   function liveSetlist(first) {
     const pref = qaSubjects().includes('都道府県');
-    const a = [['short:calc', '🧮', 'けいさん 5もん'], ['krmatch', '🃏', 'カードあわせ'], ['rush:calc', '⚡', 'けいさん ラッシュ'], ['short:listen', '🎧', 'リスニング 5もん'], ['krlesson', '📇', 'かんこくご レッスン'], ['rush:kr', '⚡', 'かんこくご ラッシュ']];
+    // 2026-12-04：はじめの 2きょくは、ほんにんが じぶんから あそんでいる かんこくご（ラッシュ・カードあわせ）に。けいさん（正答 42%）は 3きょくめから
+    const a = [['rush:kr', '⚡', 'かんこくご ラッシュ'], ['krmatch', '🃏', 'カードあわせ'], ['short:calc', '🧮', 'けいさん 5もん'], ['rush:calc', '⚡', 'けいさん ラッシュ'], ['short:listen', '🎧', 'リスニング 5もん'], ['krlesson', '📇', 'かんこくご レッスン']];
     const b = [['rush:en', '⚡', 'えいご ラッシュ'], ['short:kr', '🇰🇷', 'かんこくご 5もん'], ...(pref ? [['short:qa:都道府県', '🗾', 'とどうふけん 5もん'], ['rush:pref', '⚡', 'とどうふけん ラッシュ']] : [])];
     return first ? a.concat(shuffle(b)) : shuffle(a.concat(b));
   }
