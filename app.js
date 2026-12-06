@@ -327,20 +327,25 @@ function calcAllowance(st, ym, today, cfg) {
   // 紙の勉強タイマーを止めたあと、英検の今日のメニューがまだなら、その場で1タップでつなぐ（1日1回）
   // 2026-12-04：12/1 のお知らせ（次は英検4級）のあとも英検メニュー 直近7日 0日。毎日タイマーで15分以上やっているので、止めた直後に誘う
   // おこづかい・チケット・ポイントの決まりは変えない。見た／押したは その日の記録 ekn に残す（分析用）
+  // 2026-12-06：12/4・12/6 にタイマーを止めたのに記録 0 件。押した時だけ記録していたので、押さずに閉じると何も残らなかった
+  // → 出した時点で 'seen' を残して送る。7分が重い日のために「単語だけ 10問（約2分）」も選べるようにした（押したら 'w'）
   async function ekNudge(min) {
     const d = day();
     if (d.ekn || ekLeft() <= 0 || document.querySelector('.ov')) return;
     if (d.ek && d.ek.m.length && d.ek.done.length >= d.ek.m.length) return;
-    let go = false;
+    d.ekn = 'seen'; save(); flushSoon();
+    let go = '';
     await overlay(`<div class="tut"><div class="tut-e">🏆</div><div class="tut-t">⏱ ${min}分 ナイス集中！</div>
       <p style="margin:6px 0 14px;line-height:1.7">${esc(EIKEN.name)} まで あと <b>${ekLeft()}日</b>。<br>勢いのまま、英検の今日のメニュー（約7分）もいく？<br><small>🍣 合格したら ${esc(EIKEN.reward)}！</small></p>
       <button class="btn big" style="width:100%" data-nx="go">🏆 英検メニュー START</button>
+      <button class="btn" style="width:100%;margin-top:10px" data-nx="w">🃏 単語だけ 10問（約2分）</button>
       <button class="btn ghost" style="width:100%;margin-top:12px" data-nx="x">今日はここまで</button></div>`, {
       closeOnTap: false, cls: 'solid',
-      onMount: (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-nx]'); if (!b) return; go = b.dataset.nx === 'go'; sfx.tap(); close(); }),
+      onMount: (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-nx]'); if (!b) return; go = b.dataset.nx; sfx.tap(); close(); }),
     });
-    d.ekn = go ? 'go' : 'x'; save();
-    if (go) ekStartMenu();
+    d.ekn = go || 'x'; save(); flushSoon();
+    if (go === 'go') ekStartMenu();
+    else if (go === 'w') ekStartPart('w');
   }
   setInterval(() => { const el = $('#tmr'); if (el && S && S.timer) el.textContent = timerLabel(); }, 15000);
 

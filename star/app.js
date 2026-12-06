@@ -1038,6 +1038,8 @@ function calcAllowance(st, ym, today, cfg) {
   async function liveNudge(need) {
     if (liveNudgeDay === todayStr()) { toast(`🔥 きょうの じかんは あと ${need}ふん。🎤 ライブで つけよう`, 3600); return; }
     liveNudgeDay = todayStr();
+    // 出した時点で 'seen' を残して送る（押さずに閉じた日も「見た」と分かるように・2026-12-06）
+    day().nz = 'seen'; save(); flushSoon();
     let go = false;
     await overlay(`<div class="tut"><div class="tut-e">🔥</div><div class="tut-t">しゅくだい おつかれさま！</div>
       <p style="margin:6px 0 14px;line-height:1.7">きょうの 🔥まで あと <b>${need}ふん</b>。<br>「もう おわった」は じかんに 入らないから、<br>🎤 ライブで ${need}ふん うたうと 🔥が つくよ</p>
@@ -1047,7 +1049,7 @@ function calcAllowance(st, ym, today, cfg) {
       onMount: (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-nx]'); if (!b) return; go = b.dataset.nx === 'live'; if (go) liveUnlock(); sfx.tap(); close(); }),
     });
     // さそいを 見たか・おしたかを その日の きろくに のこす（2026-12-04〜・分析で 効いたか 見るため。ポイント・数え方には つかわない）
-    day().nz = go ? 'go' : 'x'; save();
+    day().nz = go ? 'go' : 'x'; save(); flushSoon();
     if (!go) return;
     if (document.querySelector('.ov')) { toast('🎤 ホームの「ライブ スタート」から はじめてね', 3000); return; }
     liveStart();
