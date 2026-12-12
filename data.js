@@ -345,6 +345,23 @@ const CARDS3 = [
   // SSR
   { id: 's3clutch', name: 'クラッチシュート', r: 'SSR', e: '🧊', d: '最後の1本を、迷わず打つ。' },
 ];
+// シーズン4（2026-12-13〜）：シーズン3 が全部そろったら解放。出方・チケット・節目のルールはシーズン2・3 と同じ（カードの追加だけ）
+// 試合で使う英語のかけ声カード（英検4級の前に、英語を「かっこいい言葉」として目にふれさせる）
+const CARDS4_NAME = 'シーズン4「English Court」';
+const CARDS4 = [
+  // N
+  { id: 's4goodjob', name: 'Good job!', r: 'N', e: '👍', d: '「ナイス！」。決めた仲間に、まずこのひと言。' },
+  { id: 's4boxout', name: 'Box out!', r: 'N', e: '📦', d: '「ボックスアウト！」。相手をおさえてリバウンドを取れ。' },
+  // R
+  { id: 's4switch', name: 'Switch!', r: 'R', e: '🔀', d: '「マークを入れかえて！」。声が出るチームは強い。' },
+  { id: 's4help', name: 'Help!', r: 'R', e: '🆘', d: '「助けて！」。ぬかれたら、すぐ仲間を呼ぶ。' },
+  { id: 's4shotclock', name: 'Watch the clock!', r: 'R', e: '⏱️', d: '「時計を見て！」。残り時間まで見えたら一人前。' },
+  // SR
+  { id: 's4fastbreak', name: 'Fast break!', r: 'SR', e: '💨', d: '「速攻！」。取った瞬間、もう走ってる。' },
+  { id: 's4teamwork', name: 'We are a team!', r: 'SR', e: '🤝', d: '「わたしたちはチーム！」。5人で1つ。' },
+  // SSR
+  { id: 's4nevergiveup', name: 'Never give up!', r: 'SSR', e: '🔥', d: '「ぜったいあきらめるな！」。最後の1秒まで。' },
+];
 const RARITY_RATE = { N: 55, R: 28, SR: 12, SSR: 4.5, UR: 0.5 };
 const RARITY_ORDER = ['N', 'R', 'SR', 'SSR', 'UR'];
 

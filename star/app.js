@@ -1030,19 +1030,20 @@ function calcAllowance(st, ym, today, cfg) {
     if (ALLOWANCE.stdMissions.includes(id) && left > 0) { sfx.coin(); toast(`💰 あと ${left}つで おこづかい +${ALLOWANCE.bigWin}円！`, 2600); }
     // 「もう おわった」で おした時、きょうの 🔥（5ふん）が まだなら、その場で ライブに さそう（1日1回）
     // 2026-12-01：11/28 の しらせ（トースト）の あとも タイマー 0日・分数 0 → 紙の あとに アプリを ひらく 流れに 合わせて、「いま ライブで あと◯ふん」を 1タップに する（数え方は かえない）
-    const need = asked === 'done' ? needMin() : 0;
-    if (need) await liveNudge(need);
+    // 2026-12-13：さそいが 1つめの「もう おわった」の 直後に 出て、のこりの チェックの とちゅうで「また こんど」に なりがちだった（見た4日・おした1日）→ 基本ミッションが ぜんぶ おわった（BIG WIN の）あとに 出す（数え方は かえない）
+    const need = asked === 'done' && left <= 0 ? needMin() : 0;
+    if (need) await liveNudge(need, true);
   }
   // 紙の しゅくだいを「もう おわった」で つけた あとの さそい。ライブ（ゲームの じかんは 🔥に 入る）へ 1タップで つなぐ
   let liveNudgeDay = '';
-  async function liveNudge(need) {
+  async function liveNudge(need, big) {
     if (liveNudgeDay === todayStr()) { toast(`🔥 きょうの じかんは あと ${need}ふん。🎤 ライブで つけよう`, 3600); return; }
     liveNudgeDay = todayStr();
     // 出した時点で 'seen' を残して送る（押さずに閉じた日も「見た」と分かるように・2026-12-06）
     day().nz = 'seen'; save(); flushSoon();
     let go = false;
-    await overlay(`<div class="tut"><div class="tut-e">🔥</div><div class="tut-t">しゅくだい おつかれさま！</div>
-      <p style="margin:6px 0 14px;line-height:1.7">きょうの 🔥まで あと <b>${need}ふん</b>。<br>「もう おわった」は じかんに 入らないから、<br>🎤 ライブで ${need}ふん うたうと 🔥が つくよ</p>
+    await overlay(`<div class="tut"><div class="tut-e">🔥</div><div class="tut-t">${big ? 'BIG WIN！ しゅくだい ぜんぶ おわったね！' : 'しゅくだい おつかれさま！'}</div>
+      <p style="margin:6px 0 14px;line-height:1.7">きょうの 🔥まで あと <b>${need}ふん</b>。<br>「もう おわった」は じかんに 入らないから、<br>🎤 ライブで ${need}ふん うたうと 🔥が つくよ<br><small>🔥が つくと「べんきょうした 日」に なって、おこづかいの きほんが まもれるよ</small></p>
       <button class="bigbtn live" data-nx="live">🎤 いまから ライブ<small>1きょくめは 🇰🇷 かんこくご ラッシュ（あと ${need}ふん）</small></button>
       <button class="btn ghost" style="width:100%;margin-top:12px" data-nx="x">また こんど</button></div>`, {
       closeOnTap: false, cls: 'solid',

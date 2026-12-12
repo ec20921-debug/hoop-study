@@ -151,7 +151,7 @@ function calcAllowance(st, ym, today, cfg) {
   }
   function snapshot() {
     const r = RANKS[rankIdx(S.xp)];
-    return { ...S, summary: { rank: r[1], streak: streak(), cardKinds: Object.keys(S.cards).length, cardTotal: CARDS.length + CARDS2.length + (s3Open() ? CARDS3.length : 0), allowanceCfg: ALLOWANCE, ek: { name: EIKEN.name, date: EIKEN.date, goal: EIKEN.goal, rTotal: ekTotal('r'), lTotal: ekTotal('l'), url: EIKEN.officialUrl, words: ekMastered(), wordGoal: EK_WORD_GOAL, wordTotal: ekBank('w').length, phase: EK_PHASES[ekPhaseIdx()].title, reward: EIKEN.reward } } };
+    return { ...S, summary: { rank: r[1], streak: streak(), cardKinds: Object.keys(S.cards).length, cardTotal: CARDS.length + CARDS2.length + (s3Open() ? CARDS3.length : 0) + (s4Open() ? CARDS4.length : 0), allowanceCfg: ALLOWANCE, ek: { name: EIKEN.name, date: EIKEN.date, goal: EIKEN.goal, rTotal: ekTotal('r'), lTotal: ekTotal('l'), url: EIKEN.officialUrl, words: ekMastered(), wordGoal: EK_WORD_GOAL, wordTotal: ekBank('w').length, phase: EK_PHASES[ekPhaseIdx()].title, reward: EIKEN.reward } } };
   }
   let flushTimer = null;
   let flushing = false;
@@ -820,6 +820,7 @@ function calcAllowance(st, ym, today, cfg) {
     // ガチャ シーズン2 の解放（シーズン1 の UR 以外がそろった時。1回だけ）
     if (s2Open() && !S.s2) { S.s2 = t; changed = true; celebQ.push({ type: 's2' }); logEvent('season2', 'ガチャ シーズン2 解放', '', 0, { kinds: own1(), pulls: S.pulls }); }
     if (s3Open() && !S.s3) { S.s3 = t; changed = true; celebQ.push({ type: 's3' }); logEvent('season3', 'ガチャ シーズン3 解放', '', 0, { kinds: own1() + own2(), pulls: S.pulls }); }
+    if (s4Open() && !S.s4) { S.s4 = t; changed = true; celebQ.push({ type: 's4' }); logEvent('season4', 'ガチャ シーズン4 解放', '', 0, { kinds: own1() + own2() + own3(), pulls: S.pulls }); }
     if (changed) save();
     if (celebQ.length) { clearTimeout(celebTimer); celebTimer = setTimeout(showCelebs, 700); }
   }
@@ -831,6 +832,11 @@ function calcAllowance(st, ym, today, cfg) {
       await overlay(`<div class="stamp">挑戦状<br>クリア</div><div class="lvup-name" style="font-size:22px;margin-top:12px">📜 ${esc(x.c.text)}</div>
         <div class="coach-mini" style="max-width:340px">${coachFace('fire')}<span>${esc(pick(['さすがだ！ 明日の挑戦状も楽しみにしてろよ', 'ナイス！ その集中力、本物だ 🔥', 'やりきったな！ これがエースの1日だ']))}</span></div>
         <div class="note">挑戦状クリア 通算 ${S.chal}回</div>`, { lockMs: 1000, cls: 'solid' });
+    } else if (x.type === 's4') {
+      await overlay(`<div class="lvup-title rainbow" style="font-size:38px">新シリーズ解放！</div><div class="lvup-rank">🏀🗣️</div>
+        <div class="lvup-name" style="font-size:22px">${esc(CARDS4_NAME)}</div>
+        <div class="badge-d">試合で使う 英語のかけ声カード ${CARDS4.length}種が ガチャに登場！<br>トレードでも まだ持っていないシーズン4 のカードがもらえるよ</div>
+        <div class="note" style="margin-top:10px">シーズン1 の UR は、これからもガチャで出るよ 👑</div>`, { lockMs: 1200, cls: 'solid' });
     } else if (x.type === 's3') {
       await overlay(`<div class="lvup-title rainbow" style="font-size:38px">新シリーズ解放！</div><div class="lvup-rank">🏀🗾</div>
         <div class="lvup-name" style="font-size:22px">${esc(CARDS3_NAME)}</div>
@@ -1127,6 +1133,10 @@ function calcAllowance(st, ym, today, cfg) {
     const s3Html = s3 ? `<div class="sec-title"><h2>🆕 ${esc(CARDS3_NAME)}</h2><span>${o3}/${CARDS3.length}${o3 >= CARDS3.length ? ' 👑' : ''}</span></div>
       ${S.complete3 ? `<div class="complete-banner">👑 シーズン3 コンプリート！（${esc(S.complete3.slice(5).replace('-', '/'))}）</div>` : `<div class="colgoal">🆕 シーズン3 あと <b class="cg-n">${CARDS3.length - o3}種</b>でコンプリート！</div>`}
       <div class="collection">${ccHtml(CARDS3)}</div>` : '';
+    const s4 = s4Open(); const o4 = own4();
+    const s4Html = s4 ? `<div class="sec-title"><h2>🆕 ${esc(CARDS4_NAME)}</h2><span>${o4}/${CARDS4.length}${o4 >= CARDS4.length ? ' 👑' : ''}</span></div>
+      ${S.complete4 ? `<div class="complete-banner">👑 シーズン4 コンプリート！（${esc(S.complete4.slice(5).replace('-', '/'))}）</div>` : `<div class="colgoal">🆕 シーズン4 あと <b class="cg-n">${CARDS4.length - o4}種</b>でコンプリート！</div>`}
+      <div class="collection">${ccHtml(CARDS4)}</div>` : '';
     const ex = extraCards();
     const canTrade = ex >= TRADE_COST && tradable().length > 0;
     const nextMs = COLLECTION_MILESTONES.find((m) => m > owned);
@@ -1144,9 +1154,10 @@ function calcAllowance(st, ym, today, cfg) {
       <div class="trade">
         <div class="tr-t">🔄 トレード <span>ダブり ${ex}枚</span></div>
         <div class="tr-s">ダブり${TRADE_COST}枚で、<b>まだ持っていないカード</b>が1枚もらえる！（レア度はガチャと同じ確率・UR はガチャだけ）</div>
-        <button class="btn" data-act="trade" ${canTrade ? '' : 'disabled style="opacity:.4"'}>${owned >= CARDS.length && (!s2 || o2 >= CARDS2.length) && (!s3 || o3 >= CARDS3.length) ? 'もう全部持ってる！' : !tradable().length ? '残りは UR だけ！ UR はガチャでしか出ないよ' : canTrade ? `ダブり${TRADE_COST}枚でトレード` : `あと${TRADE_COST - ex}枚ダブったらトレードできる`}</button>
+        <button class="btn" data-act="trade" ${canTrade ? '' : 'disabled style="opacity:.4"'}>${owned >= CARDS.length && (!s2 || o2 >= CARDS2.length) && (!s3 || o3 >= CARDS3.length) && (!s4 || o4 >= CARDS4.length) ? 'もう全部持ってる！' : !tradable().length ? '残りは UR だけ！ UR はガチャでしか出ないよ' : canTrade ? `ダブり${TRADE_COST}枚でトレード` : `あと${TRADE_COST - ex}枚ダブったらトレードできる`}</button>
       </div>
       <p class="note" style="margin:12px 2px">チケットのもらい方：今日のWIN ／ ミニゲーム全問正解 ／ 苦手つぶし全問正解 ／ 連続日数ボーナス（3・7・14・21・30日…）／ コレクション${COLLECTION_MILESTONES.join('・')}種 ／ おうちからのエール</p>
+      ${s4Html}
       ${s3Html}
       ${s2Html}
       <div class="sec-title"><h2>コレクション${s2 ? '（シーズン1）' : ''}</h2><span>${owned}/${CARDS.length}${nextMs ? `（${nextMs}種で 🎟️${nextMs >= CARDS.length ? ' ＋👑' : ''}）` : ''}</span></div>
@@ -1251,7 +1262,7 @@ function calcAllowance(st, ym, today, cfg) {
     }
     if (['SR', 'SSR', 'UR'].includes(rar)) S.pity = 0;
     // シーズン2 が解放されたら、UR 以外はシーズン2 から出る（排出率はそのまま）
-    const pool = rar === 'UR' ? CARDS : s3Open() ? CARDS3 : s2Open() ? CARDS2 : CARDS;
+    const pool = rar === 'UR' ? CARDS : s4Open() ? CARDS4 : s3Open() ? CARDS3 : s2Open() ? CARDS2 : CARDS;
     const cands = pool.filter((c) => c.r === rar);
     const card = pick(cands.length ? cands : CARDS.filter((c) => c.r === rar));
     const dup = !!S.cards[card.id];
@@ -1271,6 +1282,7 @@ function calcAllowance(st, ym, today, cfg) {
     const r = { ticket: 0, complete: false, owned };
     COLLECTION_MILESTONES.forEach((m) => { const k = 'col' + m; if (owned >= m && !S.milestones[k]) { S.milestones[k] = true; S.tickets++; r.ticket++; } });
     if (owned >= CARDS.length && !S.complete) { S.complete = todayStr(); r.complete = true; logEvent('complete', 'コレクション コンプリート', '', 0, { kinds: owned, pulls: S.pulls }); }
+    if (s4Open() && own4() >= CARDS4.length && !S.complete4) { S.complete4 = todayStr(); r.complete4 = true; logEvent('complete4', 'シーズン4 コンプリート', '', 0, { kinds: own4(), pulls: S.pulls }); }
     if (s3Open() && own3() >= CARDS3.length && !S.complete3) { S.complete3 = todayStr(); r.complete3 = true; logEvent('complete3', 'シーズン3 コンプリート', '', 0, { kinds: own3(), pulls: S.pulls }); }
     if (own2() >= CARDS2.length && !S.complete2) { S.complete2 = todayStr(); r.complete2 = true; logEvent('complete2', 'シーズン2 コンプリート', '', 0, { kinds: own2(), pulls: S.pulls }); }
     return r;
@@ -1282,6 +1294,10 @@ function calcAllowance(st, ym, today, cfg) {
       await overlay(`<div class="lvup-title" style="font-size:46px">COMPLETE!!</div><div class="lvup-rank">👑</div>
         <div class="lvup-name">バスケ技カード ${CARDS.length}種類 コンプリート！</div>
         <div class="reward-big">🏅 殿堂入り！${col.ticket ? `　🎟️ +${col.ticket}` : ''}${COMPLETE_REWARD ? `<br>🎁 ごほうび：${esc(COMPLETE_REWARD)}<br><small>この画面をおうちの人に見せてね</small>` : ''}</div>`, { lockMs: 1400 });
+    } else if (col.complete4) {
+      sfx.fanfare(); confetti(220);
+      await overlay(`<div class="lvup-title" style="font-size:40px">COMPLETE!!</div><div class="lvup-rank">👑🗣️</div>
+        <div class="lvup-name">${esc(CARDS4_NAME)} ${CARDS4.length}種 コンプリート！</div>`, { lockMs: 1200 });
     } else if (col.complete3) {
       sfx.fanfare(); confetti(220);
       await overlay(`<div class="lvup-title" style="font-size:40px">COMPLETE!!</div><div class="lvup-rank">👑🗾</div>
@@ -1293,8 +1309,11 @@ function calcAllowance(st, ym, today, cfg) {
     } else if (col.ticket) { sfx.coin(); toast(`📚 コレクション ${col.owned}種たっせい！ 🎟️ +${col.ticket}`, 3000); }
   }
   // ダブり（2枚目以降）を TRADE_COST 枚使って、まだ持っていないカードを1枚もらう（シーズン2 解放後はシーズン2 から）
-  const tradable = () => (s3Open() ? CARDS3 : s2Open() ? CARDS2 : CARDS).filter((c) => !S.cards[c.id] && c.r !== 'UR');
+  const tradable = () => (s4Open() ? CARDS4 : s3Open() ? CARDS3 : s2Open() ? CARDS2 : CARDS).filter((c) => !S.cards[c.id] && c.r !== 'UR');
   const own3 = () => CARDS3.filter((c) => S.cards[c.id]).length;
+  const own4 = () => CARDS4.filter((c) => S.cards[c.id]).length;
+  // シーズン4 の解放：シーズン3 が全部そろった時（2026-12-13〜）
+  const s4Open = () => s3Open() && CARDS3.every((c) => S.cards[c.id]);
   // シーズン3 の解放：シーズン2 が全部そろった時
   const s3Open = () => s2Open() && CARDS2.every((c) => S.cards[c.id]);
   const own1 = () => CARDS.filter((c) => S.cards[c.id]).length;
