@@ -140,6 +140,8 @@ button.ghost { background: transparent; color: var(--sub); border: 1px solid var
     <section class="card"><h2>カレンダー（直近5週・1日の合計ポイント）</h2><div class="cal" id="cal"></div>
       <div class="legend">少 <i style="background:var(--h0)"></i><i style="background:var(--h1)"></i><i style="background:var(--h2)"></i><i style="background:var(--h3)"></i><i style="background:var(--h4)"></i> 多</div></section>
 
+    <section class="card hidden" id="prepcard" style="margin-top:12px"><h2>📝 テストまでの見える化（書いて答える力）</h2><div id="prep"></div></section>
+
     <div class="grid2" style="margin-top:12px">
       <section class="card"><h2>教科バランス（直近14日のポイント）</h2><div class="bars" id="subjects"></div></section>
       <section class="card"><h2>ミニゲームの正答率</h2><div id="quiz"></div></section>
@@ -253,6 +255,8 @@ window.startParent = () => {
   const QNAME = { 'ek:w': '🏆 英検 単語', 'ek:r1': '🏆 英検 大問1（語句）', 'ek:r2': '🏆 英検 大問2（会話）', 'ek:r3': '🏆 英検 大問3（並べかえ）', 'ek:r4': '🏆 英検 大問4（長文）', 'ek:l1': '🏆 英検 リスニング第1部', 'ek:l2': '🏆 英検 リスニング第2部', 'ek:l3': '🏆 英検 リスニング第3部', 'ek:scout': '🏆 英検 実力チェック', 'ek:mock': '🏆 英検 模試', calc: '🧮 計算ダッシュ', speak: '🎤 スピーキング', listen: '🎧 リスニング', spell: 'スペル', plural: '複数形', kanji: '漢字よみ', weak: '苦手つぶし', challenge: '👑 チャレンジ（上級）', verb: '🧩 動詞の形トレーニング', kwrite: '✍️ 漢字かき取り（紙・自己採点）', 'qa:社会': '社会 一問一答', 'qa:理科': '理科 一問一答', kr: '🇰🇷 韓国語クイズ', krrush: '⚡ 韓国語ラッシュ（2択）', krmatch: '🃏 韓国語カードあわせ', krspeak: '🗣️ 韓国語まねっこ' };
 
   const RUSH_NAME = { ek: '英検単語', verb: '動詞の形', kanji: '漢字よみ', calc: '計算', pref: '都道府県', en: '英語' };
+  // 書いて答える練習（HOOP STUDY・2026-12-13）の名前
+  const WNAME = (k) => (k === 'exam:weak' ? '🎯 今日やる苦手（書いて答える）' : k.startsWith('examfull:') ? '📝 本番形式の通し ' + k.slice(9) : k.startsWith('exam:') ? '📝 テスト形式（書く）' + k.slice(5) : k.startsWith('why:') ? '💭 理由を書く ' + k.slice(4) : k.startsWith('build:') ? '🧱 英作文の段階練習' : k === 'swrite' ? '🖊️ 社会の用語かき取り（紙・自己採点）' : '');
   function showLogin(msg) { $('#login').classList.remove('hidden'); $('#dash').classList.add('hidden'); $('#loginmsg').textContent = msg || ''; }
 
   async function load() {
@@ -367,7 +371,7 @@ window.startParent = () => {
       const s = qs.filter((q) => q.detail.kind === k); if (!s.length) return '';
       const recent = s.slice(-10);
       const ok = recent.reduce((a, q) => a + q.detail.ok, 0), n = recent.reduce((a, q) => a + q.detail.n, 0);
-      return `<div class="qz" style="margin-bottom:12px"><span class="k">${esc(QNAME[k] || (k.startsWith('qa:') ? k.slice(3) + ' 一問一答' : k.startsWith('kr:') ? '🇰🇷 韓国語 ' + ((typeof KR_STAGES !== 'undefined' && KR_STAGES.find((s) => s.id === k.slice(3))) || { name: k.slice(3) }).name : k.startsWith('rush:') ? '⚡ ラッシュ（2択）' + (RUSH_NAME[k.slice(5)] || k.slice(5).replace('qa:', '')) : k))}</span>　直近${recent.length}回の正答率 <b>${Math.round(ok / n * 100)}%</b>
+      return `<div class="qz" style="margin-bottom:12px"><span class="k">${esc(QNAME[k] || WNAME(k) || (k.startsWith('qa:') ? k.slice(3) + ' 一問一答' : k.startsWith('kr:') ? '🇰🇷 韓国語 ' + ((typeof KR_STAGES !== 'undefined' && KR_STAGES.find((s) => s.id === k.slice(3))) || { name: k.slice(3) }).name : k.startsWith('rush:') ? '⚡ ラッシュ（2択）' + (RUSH_NAME[k.slice(5)] || k.slice(5).replace('qa:', '')) : k))}</span>　直近${recent.length}回の正答率 <b>${Math.round(ok / n * 100)}%</b>
         <div class="spark">${recent.map((q) => `<i style="height:${Math.max(6, q.detail.ok / q.detail.n * 100)}%" title="${q.date} ${q.detail.ok}/${q.detail.n}"></i>`).join('')}</div></div>`;
     }).join('') : '<div class="empty">まだプレイしていません</div>';
 
@@ -387,6 +391,33 @@ window.startParent = () => {
       + block('リスニング', top(weak.listen), (k) => k) + block('スピーキング', top(weak.speak), (k) => k) + block('計算', top(weak.calc), (k) => k)
       + block('韓国語（スタジオのクイズにだけ出ます）', top(weak.kr), (k) => k.replace(/^abc:/, ''));
     $('#weak').innerHTML = wh || '<div class="empty">苦手リストは空です（まちがえた問題が自動で入ります）</div>';
+
+    // テストまでの見える化（HOOP STUDY だけ。data.js に EXAM_Q がある子）。「書いて正解できる率」は4択の正答率と分けて出す
+    const prepOn = typeof EXAM_Q !== 'undefined';
+    $('#prepcard').classList.toggle('hidden', !prepOn);
+    if (prepOn) {
+      const ex = st.ex || {}; const wy = st.wy || {}; const wsr = st.wsr || {}; const T = st.test || {};
+      const left = T.date ? Math.round((Date.parse(T.date + 'T00:00:00Z') - Date.parse(t + 'T00:00:00Z')) / 86400000) : null;
+      const ph = left == null || typeof TEST_PHASES === 'undefined' ? null : TEST_PHASES.find((x) => left <= x.from && left >= x.to);
+      const pct = (o, n) => (n ? Math.round((o / n) * 100) + '%' : '—');
+      const cell = (o, n) => (n ? `<b>${pct(o, n)}</b> <span class="sub">${o}/${n}問</span>` : '<span class="sub">まだ</span>');
+      const choice = (s) => { const r = qs.filter((q) => q.detail.kind === 'qa:' + s).slice(-10); return [r.reduce((a, q) => a + q.detail.ok, 0), r.reduce((a, q) => a + q.detail.n, 0)]; };
+      const rows = ['社会', '理科', '英語', '国語'].map((s) => { const e = ex[s] || {}; const c = choice(s); const w = wy[s] || {}; return `<tr><th style="text-align:left;white-space:nowrap;padding-right:6px">${s}</th><td>${cell(e.ok || 0, e.n || 0)}</td><td>${cell(c[0], c[1])}</td><td>${cell(w.ok || 0, w.n || 0)}</td></tr>`; }).join('');
+      // 書いて消す苦手（リスニング・スピーキングは別）。今日出る分＝出す日が来たもの
+      const types = Object.keys(weak).filter((k) => !['listen', 'speak', 'kr', 'calc'].includes(k));
+      let remain = 0, dueN = 0;
+      types.forEach((k) => Object.keys(weak[k] || {}).forEach((key) => { remain++; const e = wsr[k + '|' + key]; if (!e || !e.next || e.next <= t) dueN++; }));
+      const todo = left == null ? 'テストの日付がまだ入っていません。日付が決まったら Claude に伝えるか、本人がアプリの「試合前」タブで入れると、3週間前から「苦手を書いて消す → テスト形式 → 本番形式の通し」の順に出ます。'
+        : left < 0 ? 'テストは終わりました。返ってきた答案でまちがえた問題をアプリに足します（docs/after-test.md）。'
+        : ph ? `今は「${ph.title}」。今日やること：${ph.id === 'weak' ? '「今日やる苦手」（書いて答える・最大10問）と、用語の書き取り' : ph.id === 'exam' ? '「テスト形式」10問（4択なし）と、今日やる苦手' : '「本番形式の通し」20問（時間をはかる）と、今日やる苦手'}`
+        : '3週間前から、テスト用の計画に切りかわります。それまでは「今日やる苦手」（1日最大10問）が毎日の分です。';
+      const wkd = ((st.days || {})[t] || {}).wkd || 0;
+      $('#prep').innerHTML = `<div style="font-weight:800">${esc(T.name || '次のテスト')} ${left != null ? `<span class="sub">（${left > 0 ? 'あと' + left + '日' : left === 0 ? '今日' : '終了'}）</span>` : '<span class="sub">（日付 未登録）</span>'}</div>
+        <p class="sub" style="margin:6px 0 10px">${esc(todo)}</p>
+        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="sub"><th></th><th style="text-align:left;font-weight:500">書いて正解できる率<br>（テスト形式・累計）</th><th style="text-align:left;font-weight:500">4択の正答率<br>（一問一答・直近10回）</th><th style="text-align:left;font-weight:500">記述（理由を書く）</th></tr>${rows}</table></div>
+        <div class="chips" style="margin-top:12px"><span class="chip">苦手 のこり<b>${remain}</b></span><span class="chip">今日出る分<b>${Math.min(dueN, 10)}</b></span><span class="chip">今日やった<b>${wkd}</b></span><span class="chip">卒業した<b>${st.grad || 0}</b></span></div>
+        <p class="sub" style="margin-top:8px">苦手は、書いて正解 → 1日後・3日後・7日後にも書けたら卒業します（4択の正解では消えません）。1日に出すのは最大10問です。</p>`;
+    }
 
     // かんこくご（STAR STUDY だけ。data.js に KR_STAGES がある子）
     const krOn = typeof KR_STAGES !== 'undefined';

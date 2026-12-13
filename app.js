@@ -70,7 +70,8 @@ function calcAllowance(st, ym, today, cfg) {
   function freshState() {
     return {
       v: 1, nick: '', sound: true, xp: 0, tickets: 1, days: {}, cards: {}, pulls: 0, pity: 0,
-      weak: { spell: {}, plural: {}, kanji: {}, qa: {}, past: {}, third: {}, hkanji: {}, speak: {}, listen: {}, kwrite: {}, swrite: {} }, best: {}, lastPlay: {},
+      weak: { spell: {}, plural: {}, kanji: {}, qa: {}, past: {}, third: {}, hkanji: {}, speak: {}, listen: {}, kwrite: {}, swrite: {}, exam: {} }, best: {}, lastPlay: {},
+      wsr: {}, ex: {}, wy: {}, whyLv: {}, bld: {}, grad: 0, // 書いて答える練習（2026-12-13）：苦手の間隔復習・書いて正解した数・記述・英作文の段階・卒業した数
       missions: DEFAULT_MISSIONS.map((m) => ({ ...m })),
       test: { name: '後期期末テスト', date: '', checks: {} },
       goals: {}, voices: [], voiceDays: {}, voiceWeek: '', cheerLog: [], startDate: todayStr(),
@@ -83,7 +84,7 @@ function calcAllowance(st, ym, today, cfg) {
   function migrate(s) {
     const f = freshState();
     for (const k in f) if (s[k] === undefined) s[k] = f[k];
-    for (const k of ['spell', 'plural', 'kanji', 'qa', 'past', 'third', 'hkanji', 'speak', 'listen', 'kwrite', 'swrite']) if (!s.weak[k]) s.weak[k] = {};
+    for (const k of ['spell', 'plural', 'kanji', 'qa', 'past', 'third', 'hkanji', 'speak', 'listen', 'kwrite', 'swrite', 'exam']) if (!s.weak[k]) s.weak[k] = {};
     // 2026-11-21：問題タブの「遗跡」（中国の漢字）を「遺跡」に直した。苦手リストのキーも合わせる
     for (const k of Object.keys(s.weak.qa)) if (k.includes('遗')) { const nk = k.replace(/遗/g, '遺'); s.weak.qa[nk] = (s.weak.qa[nk] || 0) + s.weak.qa[k]; delete s.weak.qa[k]; }
     if (s.ek && EIKEN.grade && s.ek.g !== EIKEN.grade) {
@@ -97,6 +98,8 @@ function calcAllowance(st, ym, today, cfg) {
       if (tm && !(tm.m && tm.m.length && (tm.done || []).length >= tm.m.length)) delete td.ek;
     }
     for (const k in f.ek) if (s.ek[k] === undefined) s.ek[k] = f.ek[k];
+    // 次のテスト（data.js の NEXT_TEST）に日付が入ったら、まだ入れていない・過ぎている時だけ取りこむ（本人が入れた先の日付は上書きしない）
+    if (typeof NEXT_TEST !== 'undefined' && NEXT_TEST.date && NEXT_TEST.date >= todayStr() && (!s.test.date || s.test.date < todayStr())) s.test = { name: NEXT_TEST.name, date: NEXT_TEST.date, checks: s.test.date ? {} : (s.test.checks || {}) };
     const firstDay = Object.keys(s.days || {}).sort()[0];
     if (firstDay && firstDay < s.startDate) s.startDate = firstDay;
     return s;
@@ -641,7 +644,7 @@ function calcAllowance(st, ym, today, cfg) {
           <div class="tx"><div class="lb">${esc(m.label)}</div><div class="mt">${esc(m.sub)} ・ ${m.pts}P${ALLOWANCE.stdMissions.includes(m.id) ? '' : ' ・ おこづかい対象外'}</div>${m.id === 'kanji' && !done ? `<button class="kw-go" data-act="quiz" data-kind="kwrite">✍️ 漢字かき取り（アプリが${KANJI_WRITE_LEN}問出す）›</button>` : ''}</div>
           <button class="shoot-btn" data-act="mission" data-id="${esc(m.id)}">${done ? '✓ IN' : 'SHOOT'}</button></div>`;
     };
-    return header() + (S.timer ? timerCard() : '') + coachBox() + dayCard() + minLine() + liveHero() + `
+    return header() + (S.timer ? timerCard() : '') + coachBox() + dayCard() + prepCard() + minLine() + liveHero() + `
       <div class="status">
         <div class="st-streak"><span class="flame ${today ? '' : 'cold'}">🔥</span><b>${st}</b><small>日連続</small>${best > st && best >= 3 ? `<small class="st-best">ベスト${best}日</small>` : ''}</div>
         <div class="st-score"><span class="lbl">YOU</span><b class="sc">${d.pts}</b><span class="vs">VS</span><b class="sc away">${RIVAL.score}</b><span class="lbl"><i class="rv-e">${todayRival().e}</i>${esc(todayRival().name)}</span></div>
@@ -687,7 +690,7 @@ function calcAllowance(st, ym, today, cfg) {
     return { kind: oldest, why: !last ? 'まだやったことがないゲーム！' : c.length ? `${diffDays(last, todayStr())}日ぶりのゲーム` : 'もう1回、自己ベストに挑戦！' };
   }
   const KIND_ICON = { speak: '🎤', listen: '🎧', spell: '🔤', plural: '📦', kanji: '漢', weak: '🎯', challenge: '👑', verb: '🧩', third: '🅢', kwrite: '✍️', swrite: '🖊️' };
-  const kindIcon = (k) => (k.startsWith('ek:') ? '🏆' : k.startsWith('rush:') ? '⚡' : KIND_ICON[k]) || ({ 理科: '🧪', 社会: '🗾', 数学: '📐', 国語: '✍️' }[k.slice(3)] || '📚');
+  const kindIcon = (k) => (k === 'exam:weak' ? '🎯' : k.startsWith('exam') ? '📝' : k.startsWith('why') ? '💭' : k.startsWith('build:') ? '🧱' : k.startsWith('ek:') ? '🏆' : k.startsWith('rush:') ? '⚡' : KIND_ICON[k]) || ({ 理科: '🧪', 社会: '🗾', 数学: '📐', 国語: '✍️' }[k.slice(3)] || '📚');
   // ---------- 今日の教科（曜日割・2026-11-08）。ホームの一番上で ①②③ を順に進める ----------
   // 点数・WIN・おこづかいの数え方は変えない。見せる順番と量を絞るだけ
   function wdIdx(ds) { return (new Date(ds + 'T00:00:00Z').getUTCDay() + 6) % 7; }
@@ -700,13 +703,18 @@ function calcAllowance(st, ym, today, cfg) {
       return { sub: tp.sub, e: tp.e || '📋', name: tp.name, why: tp.why || '', steps: tp.steps, test: T ? Math.max(0, diffDays(ds, T.date)) : null, head: T ? T.short : '' };
     }
     const left = S.test.date ? diffDays(ds, S.test.date) : null;
-    if (left != null && left >= 0 && left <= DAY_PLAN_TEST_DAYS) {
+    // テスト前の3週間（data.js の TEST_PHASES・2026-12-13）：1週目＝苦手を書いて消す → 2週目＝テスト形式 → 3週目＝本番形式の通し
+    const ph = left == null ? null : PHASES.find((p) => left <= p.from && left >= p.to);
+    if (ph || (left != null && left >= 0 && left <= DAY_PLAN_TEST_DAYS)) {
       // 試合前モード：試合前チェックの進みが少ない3教科を、日ごとに順番に出す（毎日同じ教科にならないように）
       const subs = Object.keys(SUBJECT_STEPS);
       const rate = (s) => { const cs = activeChecks().filter((c) => c.sub === s); return cs.length ? cs.filter((c) => S.test.checks[c.id]).length / cs.length : 1; };
       const low = subs.map((x, i) => [x, rate(x), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, 3);
       const s = low[Math.floor(Date.parse(ds + 'T00:00:00Z') / 86400000) % low.length][0];
-      return { sub: s, e: '📋', name: `${s}の仕上げ`, why: SUBJECT_WHY[s] || '', steps: [...SUBJECT_STEPS[s].slice(0, 2), 'tab:test'], test: left };
+      const base = SUBJECT_STEPS[s]; const ex = examPool(s).length >= 5;
+      // 書いて答える問題がまだ無い教科（数学）は、今までの3本
+      const steps = !ph || !ex ? [...base.slice(0, 2), ph ? 'exam:weak' : 'tab:test'] : ph.id === 'weak' ? ['exam:weak', s === '社会' ? 'swrite' : 'exam:' + s, base[0]] : ph.id === 'exam' ? ['exam:' + s, base[0], 'exam:weak'] : ['examfull:' + s, 'exam:weak', 'tab:test'];
+      return { sub: s, e: '📋', name: `${s}の仕上げ`, why: (ph && ph.why) || SUBJECT_WHY[s] || '', steps, test: left };
     }
     return DAY_PLAN[wdIdx(ds)];
   }
@@ -720,6 +728,7 @@ function calcAllowance(st, ym, today, cfg) {
     if (k === 'sum:社会') { if (!socSumOn()) return null; return { k, icon: '📖', name: '社会まとめを読む（3分）', sub: '読むだけ ・ 流れとセットで覚える', done: !!d.socsum, opt: true, act: 'data-act="socsum"' }; }
     if (k === 'tab:test') return { k, icon: '📋', name: '試合前チェックに印をつける', sub: 'できたものをタップ', done: false, opt: true, act: 'data-tab="test"' };
     if (k === 'ek:menu') { if (ekLeft() <= 0) return null; return { k, icon: '🏆', name: '英検カップ 今日のメニュー', sub: 'ゲーム ・ 約7分', done: !ekMenuLeft().length, act: `data-act="omakase" data-kind="ek:menu"` }; }
+    if (isWriteKind(k)) { const x = writeInfo(k); return x ? { k, icon: kindIcon(k), name: x.name, sub: x.sub, done: x.done, act: `data-act="omakase" data-kind="${esc(k)}"` } : null; }
     if (k.startsWith('rush:') && !rushModes().some((x) => 'rush:' + x[0] === k)) return null;
     if (k.startsWith('qa:') && !qaSubjects().includes(k.slice(3))) return null;
     if (k === 'weak' && weakTotal() < 1) return stepInfo('challenge');
@@ -973,7 +982,7 @@ function calcAllowance(st, ym, today, cfg) {
     const n = weakTotal();
     if (n < 3) return '';
     const done = (S.days[todayStr()] || {}).wkt;
-    return `<button class="weakcall" data-act="quiz" data-kind="weak"><span class="wc-e">🎯</span><span class="wc-t"><b>苦手つぶし ${n}問 たまってるよ</b><br>${WEAK_SET}問で1セット。${done ? '今日のボーナスはゲットずみ ✓' : n >= WEAK_BONUS_MIN ? `${WEAK_SET}問ぜんぶ正解で 🎟️ +1（1日1回）` : `正解すると苦手リストから消えるよ`}</span><span class="wc-a">›</span></button>`;
+    return `<button class="weakcall" data-act="quiz" data-kind="weak"><span class="wc-e">🎯</span><span class="wc-t"><b>苦手つぶし ${n}問 たまってるよ</b><br>${WEAK_SET}問で1セット。${done ? '今日のボーナスはゲットずみ ✓' : n >= WEAK_BONUS_MIN ? `${WEAK_SET}問ぜんぶ正解で 🎟️ +1（1日1回）` : `「今日やる苦手」で書いて3回正解すると卒業だよ`}</span><span class="wc-a">›</span></button>`;
   }
   // ゲームだけで紙の勉強がまだの日に出す一押し
   function paperNudge() {
@@ -995,6 +1004,7 @@ function calcAllowance(st, ym, today, cfg) {
     return header() + paperNudge() + ekCard() + `
       <div class="sec-title"><h2>${pl.e} 今日は ${esc(pl.name)}</h2><span>まずはここから</span></div>
       <div class="tiles">${todayTiles}</div>
+      ${writeTiles()}
       <details class="more-box more-games"><summary>ほかの教科のゲーム<small>いつでもOK・点数は同じ</small></summary>
       ${speakCard}
       <div class="sec-title"><h2>⚡ ${RUSH.sec}秒ラッシュ</h2><span>2択をどんどん</span></div>
@@ -1059,6 +1069,7 @@ function calcAllowance(st, ym, today, cfg) {
         <div style="font-size:13px;color:var(--sub)">次の試合（テスト）</div>
         <div style="font-family:var(--display);font-weight:800;font-size:22px;margin:4px 0 6px">${esc(T.name)}</div>
         <div class="countdown">${left == null ? '<small>日付が決まったら入れてね ↓</small>' : left > 0 ? `あと ${left}<small>日</small>` : left === 0 ? '<small>今日が本番！ がんばれ！</small>' : '<small>おつかれさま！ 次のテストを登録しよう</small>'}</div>
+        ${testPhaseLine()}
         <div class="row" style="margin-top:10px"><input class="inp" id="tname" value="${esc(T.name)}" style="flex:1"><input class="inp" type="date" id="tdate" value="${esc(T.date)}"></div>
         <div class="row" style="margin-top:8px"><button class="btn" data-act="tsave">保存</button><button class="btn ghost" data-act="treset">次のテストにする</button></div>
         <div class="progress"><i style="width:${(done / CK.length) * 100}%"></i></div>
@@ -1655,6 +1666,11 @@ function calcAllowance(st, ym, today, cfg) {
   function quizName(kind) {
     if (kind === 'ek:menu') return S.ek.scout ? '英検カップ 今日のメニュー' : `${EIKEN.name} 実力チェック`;
     if (kind.startsWith('rush:')) return `${RUSH.sec}秒ラッシュ ${rushName(kind.slice(5))}`;
+    if (kind === 'exam:weak') return '今日やる苦手（書いて答える）';
+    if (kind.startsWith('examfull:')) return kind.slice(9) + ' 本番形式の通し';
+    if (kind.startsWith('exam:')) return kind.slice(5) + ' テスト形式';
+    if (/^why[01]?:/.test(kind)) return kind.slice(kind.indexOf(':') + 1) + ' 理由を書く';
+    if (kind.startsWith('build:')) return '英作文の段階練習';
     return { speak: 'スピーキング', listen: 'リスニング', spell: 'スペル・シュート', plural: '複数形チャレンジ', kanji: '漢字よみ速攻', weak: '苦手つぶし', challenge: 'チャレンジ（上級）', verb: '動詞の形トレーニング', third: '3単現の s（書く）', kwrite: '漢字かき取り', swrite: '社会の用語かき取り' }[kind] || (kind.startsWith('qa:') ? kind.slice(3) + ' 一問一答' : kind);
   }
   function quizSubject(kind) {
@@ -1672,6 +1688,10 @@ function calcAllowance(st, ym, today, cfg) {
   const needsRuleCard = (kind) => kind === 'weak' || ((kind === 'plural' || kind === 'verb' || kind === 'third') && (S.best[kind] || 0) < 8);
   function startQuiz(kind) {
     if (kind === 'kwrite' || kind === 'swrite') { startKwrite(kind === 'swrite'); return; }
+    // 書いて答える練習（テスト形式・理由を書く・英作文）
+    if (kind.startsWith('exam')) { startExam(kind); return; }
+    if (/^why[01]?:/.test(kind)) { startWhy(kind.slice(kind.indexOf(':') + 1), kind[3] === ':' ? null : Number(kind[3])); return; }
+    if (kind.startsWith('build:')) { startBuild(); return; }
     const qs = buildQuestions(kind);
     if (!qs.length) { toast('苦手リストは空っぽ！ すごい！'); return; }
     // ボス戦は、最初のセットに出る過去形・3単現だけを1枚で見せる（2セット目の前にもう1枚）
@@ -1772,8 +1792,9 @@ function calcAllowance(st, ym, today, cfg) {
         st.ok++; st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo);
         const p = 1; st.pts += p;
         j.textContent = st.combo >= 3 ? `🔥 ${pick(SHOT_WORDS)}` : `NICE! +${p}`; j.className = 'judge ok';
-        // 動詞の形（4択の練習）では苦手を消さない。消えるのは苦手つぶし・チャレンジで書いて正解した時
-        if (wk && wk[q.key] && !q.drill) { wk[q.key]--; if (wk[q.key] <= 0) delete wk[q.key]; }
+        // 2026-12-13：4択の正解では苦手を消さない（「選べる」だけで消えて、テストで書けなかったため）。
+        // 入力して正解した時だけ1段階進む → 1日後・3日後・7日後にも書けたら卒業（srsOk）。リスニングは今までどおり1つ減る
+        if (wk && wk[q.key] && !q.drill) weakHit(q.type, q.key, !q.choices);
         sfx.combo(st.combo); if (st.combo >= 3) confetti(25);
         if (btn) btn.classList.add('ok');
         juiceHit(btn, st.combo, Date.now() - st.qt0);
@@ -1785,7 +1806,7 @@ function calcAllowance(st, ym, today, cfg) {
       } else {
         st.combo = 0;
         // 自動で作る数学の問題（q.gen）は毎回数字が変わるので、苦手には入れない（wk が無い）
-        if (wk) wk[q.key] = (wk[q.key] || 0) + 1;
+        if (wk) { wk[q.key] = (wk[q.key] || 0) + 1; srsMiss(q.type, q.key); }
         if (wk && q.type === 'calc') { const ks = Object.keys(wk); if (ks.length > 30) delete wk[ks[0]]; }
         st.miss.push(q);
         j.textContent = res === 'time' ? '⏰ ショットクロック！' : res === 'case' ? 'おしい！ 大文字に注意' : 'MISS…'; j.className = 'judge ng';
@@ -1936,7 +1957,8 @@ function calcAllowance(st, ym, today, cfg) {
   async function finishKwrite(qs, ng, t0, soc) {
     const kind = soc ? 'swrite' : 'kwrite';
     const wk = S.weak[kind];
-    qs.forEach((w, i) => { if (ng.has(i)) wk[w[0]] = (wk[w[0]] || 0) + 1; else if (wk[w[0]]) { wk[w[0]]--; if (wk[w[0]] <= 0) delete wk[w[0]]; } });
+    // 書けなかった → 明日もう一度。書けた → 1段階進む（出す日が来ているものだけ。3回で卒業）
+    qs.forEach((w, i) => { if (ng.has(i)) { wk[w[0]] = (wk[w[0]] || 0) + 1; srsMiss(kind, w[0]); } else if (wk[w[0]]) srsOk(kind, w[0]); });
     const ok = qs.length - ng.size; const miss = qs.filter((w, i) => ng.has(i));
     markPlayed(kind, ok, 0);
     save();
@@ -1956,6 +1978,352 @@ function calcAllowance(st, ym, today, cfg) {
       ${weakTotal() ? `<button class="btn rush-next" data-kwnext="1">👾 つぎは ボス戦 ${WEAK_SET}問 ▶</button>` : ''}</div>`, { lockMs: 900, cls: 'solid kw', onMount: (o, close) => { o.addEventListener('click', (e) => { if (e.target.closest('[data-kwnext]')) { goBoss = true; close(); } }); } });
     render();
     if (goBoss) startQuiz('weak');
+  }
+
+  // =====================================================================
+  // 書いて答える（テスト形式）・苦手の間隔復習・記述の型・英作文の段階練習（2026-12-13）
+  // 11〜12月のテストで「4択では選べるのに、書けない」が点を落とした原因だった → 入力して答える練習を足す。
+  // ポイント・チケット・おこづかいは増えない（0P。記録と「今日の勉強時間」には入る＝社会の用語かき取りと同じ扱い）
+  // =====================================================================
+  const XQ = typeof EXAM_Q !== 'undefined' ? EXAM_Q : [];
+  const WQ = typeof WHY_Q !== 'undefined' ? WHY_Q : [];
+  const BQ = typeof BUILD_Q !== 'undefined' ? BUILD_Q : [];
+  const PHASES = typeof TEST_PHASES !== 'undefined' ? TEST_PHASES : [];
+  const EXAM_LEN = 10; const EXAM_FULL = 20; const WK_DAY_MAX = 10; const WHY_LEN = 5; const BUILD_LEN = 6;
+  const EXAM_SUBS = ['社会', '理科', '英語', '国語'];
+
+  // ---- 苦手の間隔復習 ----
+  // S.weak（まちがえた回数）はそのまま。S.wsr に「何回つづけて書けたか・次に出す日」を別に持つ（保護者画面や集計は S.weak を数字として読むため）
+  // まちがえた → 1日後に出す → 書いて正解 → 3日後 → 書いて正解 → 7日後 → 書いて正解で卒業。4択の正解では進まない
+  // S.wsr に無い苦手（この仕組みより前からあるもの）は「今日出してよい・0回」として扱う
+  const SRS_GAP = [1, 3, 7];
+  const SRS_KEEP = ['listen', 'speak', 'calc']; // 「今日やる苦手」に出ないものは今までどおり（正解で1つ減る）
+  const srsId = (type, key) => type + '|' + key;
+  const srsDue = (type, key) => { const e = S.wsr[srsId(type, key)]; return !e || !e.next || e.next <= todayStr(); };
+  function srsMiss(type, key) { if (!SRS_KEEP.includes(type)) S.wsr[srsId(type, key)] = { ok: 0, next: addDays(todayStr(), SRS_GAP[0]) }; }
+  // 書いて正解した時だけ呼ぶ。返り値：'grad'＝卒業／'up'＝1段階進んだ／'wait'＝まだ出す日ではない（進めない）／''＝苦手に無い
+  function srsOk(type, key) {
+    const wk = S.weak[type]; if (!wk || !wk[key]) return '';
+    if (!srsDue(type, key)) return 'wait';
+    const id = srsId(type, key); const e = S.wsr[id] || { ok: 0 };
+    e.ok = (e.ok || 0) + 1;
+    if (e.ok >= SRS_GAP.length) { delete wk[key]; delete S.wsr[id]; S.grad = (S.grad || 0) + 1; return 'grad'; }
+    e.next = addDays(todayStr(), SRS_GAP[e.ok]); S.wsr[id] = e; return 'up';
+  }
+  // ふつうのゲームで正解した時。wrote＝入力して答えた（4択ではない）
+  function weakHit(type, key, wrote) {
+    const wk = S.weak[type]; if (!wk || !wk[key]) return '';
+    if (SRS_KEEP.includes(type)) { wk[key]--; if (wk[key] <= 0) delete wk[key]; return 'old'; }
+    return wrote ? srsOk(type, key) : '';
+  }
+
+  // ---- 出題の形にそろえる ----
+  const HAS_KANJI = /[一-龠々]/;
+  // 答えの読み（ひらがなで書いた時に △ にするため）。用語かき取り・テスト形式の問題・QA_WORDS の印から引く
+  const yomiOf = (ans) => { const w = typeof SOC_WRITE !== 'undefined' && SOC_WRITE.find((x) => x[0] === ans); if (w) return w[1]; const q = XQ.find((x) => x.a === ans && x.y); if (q) return q.y; const f = QA_WORDS.find((x) => x[2] === ans && x[3] && x[3].y); return f ? f[3].y : ''; };
+  const exFromQ = (x) => ({ ...x, wt: 'exam', key: x.id, stat: x.s });
+  const exFromSoc = (w) => ({ wt: 'swrite', key: w[0], s: '社会', stat: '社会', k: 1, html: kwLine(w), a: w[0], y: w[1] });
+  function exFromQa(x, opt) {
+    const o = opt && typeof opt === 'object' ? opt : {};
+    const self = x.s === '数学' || x.a.length > 14 || /[＝=／\/]/.test(x.a);
+    return { wt: 'qa', key: x.q, s: x.s, stat: x.s, q: x.q, a: x.a, self: self ? 1 : 0, k: !self && HAS_KANJI.test(x.a) ? 1 : 0, en: /^[A-Za-z0-9 .,'?!-]+$/.test(x.a) ? 1 : 0, y: o.y || yomiOf(x.a), why: (typeof QA_WHY !== 'undefined' && QA_WHY[x.s] && QA_WHY[x.s][x.a]) || '' };
+  }
+  // その教科の「書いて答える」問題：EXAM_Q ＋ QA_WORDS で w の印をつけた問題 ＋（社会は）用語かき取りの言葉
+  function examPool(sub) {
+    const out = XQ.filter((x) => x.s === sub).map(exFromQ);
+    QA_WORDS.filter((w) => w[0] === sub && w[3]).forEach((w) => out.push(exFromQa({ s: w[0], q: w[1], a: w[2] }, w[3])));
+    if (sub === '社会' && typeof SOC_WRITE !== 'undefined') SOC_WRITE.forEach((w) => out.push(exFromSoc(w)));
+    return out;
+  }
+  const examSubs = () => EXAM_SUBS.filter((s) => examPool(s).length >= 5);
+  // 苦手リストのうち、書いて答えられるもの全部
+  function weakItems() {
+    const out = [];
+    const add = (type, key, mk) => { if (S.weak[type] && S.weak[type][key]) out.push({ ...mk(), wt: type, key }); };
+    BANK.spell.forEach((x) => add('spell', x.a, () => ({ s: '英語', en: 1, q: `英語で書こう：「${x.q}」`, a: x.a })));
+    BANK.plural.forEach((x) => add('plural', x.q, () => ({ s: '英語', en: 1, q: `複数形にしよう：${x.q}${x.h ? `（${x.h}）` : ''}`, a: x.a })));
+    PAST_FORMS.forEach((w) => add('past', w[0], () => ({ s: '英語', en: 1, q: `過去形にしよう：${w[0]}（${w[2]}）`, a: w[1] })));
+    THIRD_FORMS.forEach((w) => add('third', w[0], () => ({ s: '英語', en: 1, q: `He / She のときの形にしよう：${w[0]}`, a: w[1] })));
+    BANK.kanji.forEach((x) => add('kanji', x.q, () => ({ s: '国語', q: `読みをひらがなで書こう：「${x.q}」`, a: x.a })));
+    HARD_KANJI.forEach((w) => add('hkanji', w[0], () => ({ s: '国語', q: `読みをひらがなで書こう：「${w[0]}」`, a: w[1] })));
+    BANK.qa.forEach((x) => add('qa', x.q, () => exFromQa(x)));
+    if (typeof SOC_WRITE !== 'undefined') SOC_WRITE.forEach((w) => add('swrite', w[0], () => exFromSoc(w)));
+    const kw = KANJI_WRITE.concat(typeof KANJI_WRITE_TEST !== 'undefined' ? KANJI_WRITE_TEST.list.filter((w) => !KANJI_WRITE.some((v) => v[0] === w[0])) : []);
+    kw.forEach((w) => add('kwrite', w[0], () => ({ s: '国語', self: 1, html: `紙に漢字で書こう：${kwLine(w)}`, a: w[0] })));
+    XQ.forEach((x) => add('exam', x.id, () => exFromQ(x)));
+    return out.map((it) => ({ ...it, stat: it.stat || it.s }));
+  }
+  // 今日出す苦手（出す日が来たもの）。最近まちがえたものから。1日 WK_DAY_MAX 問まで
+  function dueItems() {
+    const rank = (it) => { const ks = Object.keys(S.weak[it.wt] || {}); return ks.length - ks.indexOf(it.key); };
+    const due = weakItems().filter((it) => srsDue(it.wt, it.key));
+    const hot = shuffle(due.filter((it) => S.wsr[srsId(it.wt, it.key)])); // 出す日を待っていたもの（先に）
+    const old = shuffle(due.filter((it) => !S.wsr[srsId(it.wt, it.key)])).sort((a, b) => rank(a) - rank(b));
+    return hot.concat(old);
+  }
+  function dueInfo() {
+    const all = dueItems().length; const done = (S.days[todayStr()] || {}).wkd || 0;
+    return { all, done, left: Math.min(all, Math.max(0, WK_DAY_MAX - done)) };
+  }
+
+  // ---- 答え合わせ ----
+  const z2h = (s) => String(s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/　/g, ' ').replace(/[〜∼]/g, '~').replace(/−/g, '-');
+  const normJa = (s) => z2h(s).replace(/[\s、,・。.「」]/g, '').toLowerCase();
+  const hira = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  const normEn = (s) => z2h(s).replace(/[’‘`]/g, "'").trim().replace(/\s+/g, ' ').replace(/\s+([?.!,])/g, '$1');
+  const looseEn = (s) => normEn(s).toLowerCase().replace(/[?.!,']/g, '').replace(/\s+/g, ' ').trim();
+  // 返り値 { r: 'ok' | 'tri' | 'ng', note }。tri＝△（読みは合っている・大文字や ? がちがう）
+  function judgeEx(it, val) {
+    const ans = [it.a, ...(it.alt || [])];
+    if (it.en) {
+      const v = normEn(val);
+      if (ans.some((a) => normEn(a) === v)) return { r: 'ok' };
+      if (ans.some((a) => looseEn(a) === looseEn(val))) return { r: 'tri', note: 'おしい！ 大文字・ピリオド・「?」・「’」をもう一度見よう' };
+      return { r: 'ng' };
+    }
+    const v = normJa(val);
+    if (ans.some((a) => normJa(a) === v)) return { r: 'ok' };
+    const hv = hira(v);
+    if ((it.y && hv === hira(normJa(it.y))) || ans.some((a) => hira(normJa(a)) === hv)) return { r: 'tri', note: HAS_KANJI.test(it.a) ? '読みは合ってる！ テストでは漢字で書こう' : /[ァ-ヶ]/.test(it.a) ? 'おしい！ カタカナで書こう' : 'おしい！ ひらがなで書こう' };
+    return { r: 'ng', note: HAS_KANJI.test(it.a) && !HAS_KANJI.test(v) ? 'テストでは漢字で書けると点になるよ' : '' };
+  }
+
+  // ---- 1問ずつ出して、書いて答える画面（テスト形式・理由を書く・英作文で共通） ----
+  // items の mode：なし＝入力して答える／self（it.self）＝紙に書いて自分で採点／'kw'＝記述（キーワードを自分でチェック）／'order'＝語のならべかえ
+  function runExam(kind, title, subject, items, opt = {}) {
+    if (!items.length) { toast('まだ問題がないよ'); return; }
+    const st = { i: 0, res: [], t0: Date.now(), ended: false, grad: 0, composing: false, on: new Set(), picks: [], pool: [] };
+    const el = document.createElement('div'); el.className = 'ov solid kw';
+    document.body.appendChild(el);
+    const clock = () => '⏱ ' + mmss(Math.round((Date.now() - st.t0) / 1000));
+    const tmr = setInterval(() => { const t = el.querySelector('.ex-t'); if (t) t.textContent = clock(); }, 1000);
+    const modeOf = (it) => it.mode || (it.self ? 'self' : 'text');
+    const qHtml = (it) => it.html || esc(it.q).replace(/\n/g, '<br>');
+    const head = (it) => `<div class="ex-h"><button class="ex-x" data-ex="quit">✕ やめる</button><span class="ex-n">${st.i + 1} / ${items.length}</span><span class="ex-t">${clock()}</span></div>
+      <div class="ex-bar"><i style="width:${(st.i / items.length) * 100}%"></i></div>
+      <div class="ex-tag">${esc(it.tag || it.s || '')}${it.k ? ' <b>【漢字で】</b>' : ''}${it.due ? ' ・ 🎯 苦手' : ''}</div>`;
+    const kwMark = (it, fill) => { let h = esc(it.a); (it.kw || []).forEach((k, i) => { h = h.replace(esc(k), `<b class="kw-y">${fill ? esc(k) : `（${'①②③④'[i]}）`}</b>`); }); return h; };
+    const endOf = (it) => (it.end === undefined ? 'から' : it.end);
+    const mark = { ok: '⭕', tri: '△', ng: '❌' };
+
+    function show() {
+      const it = items[st.i]; const m = modeOf(it);
+      st.on = new Set(); st.picks = []; st.composing = false;
+      let body = '';
+      if (m === 'text') {
+        body = `<form class="ex-f" autocomplete="off"><input class="qinput ex-in" ${it.en ? 'autocapitalize="off" lang="en"' : 'lang="ja"'} autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="${it.en ? '英語で書く' : 'ここに書く'}"><button class="btn big" style="margin-top:10px">答える ✍️</button></form>
+          <button class="btn ghost ex-pass" data-ex="pass">わからない（答えを見る）</button>`;
+      } else if (m === 'self') {
+        body = `<p class="note ex-paper">✍️ 紙に書いてから、答えを見よう</p><button class="btn big" data-ex="reveal">書けた！ 答えを見る ▶</button>`;
+      } else if (m === 'kw') {
+        body = (it.full
+          ? `<p class="note ex-paper">✍️ 紙に <b>1つの文</b> で書こう${endOf(it) ? `。文の終わりは「〜${esc(endOf(it))}。」` : ''}</p>`
+          : `<div class="ex-cloze">${kwMark(it, false)}</div><p class="note ex-paper">✍️ ${(it.kw || []).map((k, i) => '①②③④'[i]).join('')} に入る言葉を、紙に書こう</p>`)
+          + '<button class="btn big" data-ex="reveal">書けた！ 答えを見る ▶</button>';
+      } else if (m === 'order') {
+        st.pool = shuffle(it.a.split(' ').map((w, i) => ({ w, i })));
+        body = '<div class="bd-line"></div><div class="bd-pool"></div><button class="btn big" data-ex="order" style="margin-top:12px">できた！ ▶</button>';
+      }
+      el.innerHTML = `<div class="tut kw-box ex">${head(it)}<div class="ex-q">${qHtml(it)}</div>${body}</div>`;
+      el.scrollTop = 0;
+      if (m === 'order') drawOrder();
+      const inp = el.querySelector('.ex-in');
+      if (inp) {
+        inp.addEventListener('compositionstart', () => { st.composing = true; });
+        inp.addEventListener('compositionend', () => { setTimeout(() => { st.composing = false; }, 50); });
+        const send = () => { if (items[st.i] !== it || st.res[st.i] || !inp.value.trim()) return; const j = judgeEx(it, inp.value); done(j.r, j.note, inp.value); };
+        el.querySelector('.ex-f').addEventListener('submit', (e) => { e.preventDefault(); if (st.composing) { if (e.submitter) setTimeout(send, 120); return; } send(); });
+        setTimeout(() => inp.focus(), 60);
+      }
+    }
+    function drawOrder() {
+      const line = el.querySelector('.bd-line'); const pool = el.querySelector('.bd-pool'); if (!line) return;
+      line.innerHTML = st.picks.length ? st.picks.map((p, n) => `<button class="bd-w on" data-bdr="${n}">${esc(p.w)}</button>`).join('') : '<span class="note">下の語を、正しい順にタップ</span>';
+      pool.innerHTML = st.pool.map((p) => `<button class="bd-w ${st.picks.includes(p) ? 'used' : ''}" data-bdp="${p.i}">${esc(p.w)}</button>`).join('');
+    }
+    // 答えたあと：正解・解説を見せる。self / kw は自分で採点してから次へ
+    function done(res, note, val) {
+      const it = items[st.i]; const m = modeOf(it);
+      if (document.activeElement) document.activeElement.blur();
+      const selfMark = m === 'self' && res == null; const kwCheck = m === 'kw';
+      const chips = kwCheck ? (it.kw || []).map((k, i) => ({ id: 'k' + i, label: k })).concat(it.full && endOf(it) ? [{ id: 'end', label: `文の終わりが「〜${endOf(it)}。」` }] : []) : [];
+      st.chips = chips;
+      const resLine = res ? `<div class="ex-res ${res}">${mark[res]} ${res === 'ok' ? pick(['正解！', 'ナイス！', '書けた！']) : res === 'tri' ? 'おしい！' : val == null ? '答えを見て覚えよう' : 'ざんねん…'}</div>${val != null && res !== 'ok' ? `<div class="ex-your">あなたの答え：${esc(val)}</div>` : ''}` : '';
+      el.innerHTML = `<div class="tut kw-box ex">${head(it)}<div class="ex-q small">${qHtml(it)}</div>
+        ${resLine}
+        <div class="ex-a"><small>${kwCheck || m === 'self' ? '模範解答' : '正解'}</small>${kwCheck ? kwMark(it, true) : esc(it.full2 || it.a)}</div>
+        ${note ? `<div class="ex-note">💡 ${esc(note)}</div>` : ''}
+        ${it.why ? `<div class="rule why ex-why">📖 ${esc(it.why)}</div>` : ''}
+        ${selfMark ? `<p class="note">紙と見くらべて、自分で採点しよう</p><div class="ex-self"><button data-exs="ok">⭕<small>書けた</small></button><button data-exs="tri">△<small>おしい</small></button><button data-exs="ng">❌<small>書けなかった</small></button></div>` : ''}
+        ${kwCheck ? `<p class="note">紙と見くらべて、<b>書けていたもの</b>をタップ</p><div class="ex-chips">${chips.map((c) => `<button class="ex-chip" data-exc="${c.id}">${esc(c.label)}</button>`).join('')}</div><button class="btn big" data-ex="kwnext">これで採点して 次へ ▶</button>` : ''}
+        ${!selfMark && !kwCheck ? `<button class="btn big" data-ex="next">${st.i + 1 >= items.length ? '結果を見る ▶' : '次へ ▶'}</button>` : ''}</div>`;
+      el.scrollTop = 0;
+      if (res) { record(res); if (res === 'ok') { sfx.ok(); } else if (res === 'tri') sfx.tap(); else { sfx.ng(); buzz(40); } }
+    }
+    // 1問ぶんの記録（やめても残るように、その場で入れる）
+    function record(res) {
+      if (st.res[st.i]) return;
+      const it = items[st.i]; const d = day();
+      st.res[st.i] = res;
+      if (it.stat) {
+        const e = S.ex[it.stat] = S.ex[it.stat] || { n: 0, ok: 0, tri: 0 };
+        e.n++; if (res === 'ok') e.ok++; else if (res === 'tri') e.tri++;
+        d.ex = d.ex || {}; const de = d.ex[it.stat] = d.ex[it.stat] || [0, 0]; de[0]++; if (res === 'ok') de[1]++;
+      }
+      if (it.wt) {
+        const wk = S.weak[it.wt] = S.weak[it.wt] || {};
+        if (res === 'ok') { if (srsOk(it.wt, it.key) === 'grad') st.grad++; } else { if (res === 'ng' || !wk[it.key]) wk[it.key] = (wk[it.key] || 0) + 1; srsMiss(it.wt, it.key); }
+      }
+      if (it.due) d.wkd = (d.wkd || 0) + 1;
+      if (it.after) it.after(res);
+      save();
+    }
+    function next() { st.i++; if (st.i >= items.length) finish(false); else show(); }
+    function finish(quit) {
+      if (st.ended) return; st.ended = true; clearInterval(tmr);
+      const n = st.res.filter(Boolean).length;
+      if (quit && n === 0) { el.remove(); render(); return; }
+      const cnt = (r) => st.res.filter((x) => x === r).length;
+      const ok = cnt('ok'); const tri = cnt('tri'); const sec = Math.round((Date.now() - st.t0) / 1000);
+      const miss = items.filter((it, i) => st.res[i] && st.res[i] !== 'ok');
+      if (!quit) { S.best[kind] = Math.max(S.best[kind] || 0, ok); markPlayed(kind, ok, 0); }
+      if (opt.onFinish) opt.onFinish({ n, ok, tri, quit });
+      save();
+      logEvent('quiz', title, subject, 0, { kind, n, ok, tri: tri || undefined, miss: miss.map((it) => it.key || it.id || it.a).slice(0, 20), sec, grad: st.grad || undefined, quit: quit || undefined });
+      const all = !quit && ok === n;
+      if (all) { sfx.fanfare(); confetti(160); } else sfx.coin();
+      const due = dueInfo();
+      el.innerHTML = `<div class="qbody result" style="max-width:420px">
+        <div style="font-family:var(--display);font-weight:800;font-size:18px">${esc(title)}</div>
+        <div class="big">${ok}<span style="font-size:28px">/${n}</span></div>
+        <div class="lvup-title" style="font-size:30px">${all ? 'PERFECT!!' : ok >= n * 0.7 ? 'GREAT!' : 'NICE TRY!'}</div>
+        <div class="note">⭕ ${ok} ・ △ ${tri} ・ ❌ ${n - ok - tri} ・ ${mmss(sec)}</div>
+        ${st.grad ? `<div class="newtag">🎓 苦手を ${st.grad}問 卒業！</div>` : ''}
+        ${miss.length ? `<ul>${miss.map((it) => `<li>${esc(it.full2 || it.a)}</li>`).join('')}</ul><div class="note">↑ 紙に3回書いて覚えよう ✍️${miss.some((it) => it.wt) ? '（明日「今日やる苦手」に出るよ）' : ''}</div>` : ''}
+        <div class="coach-mini">${coachFace(all ? 'fire' : 'wink')}<span>${esc(all ? '全部書けた！ 書ける＝テストで点になる、だ 🔥' : opt.coach || '選べるより、書けるが強い。書けなかった言葉こそ宝物だ')}</span></div>
+        <div class="newtag" style="font-size:14px">✍️ 記録したよ（ポイントは入らない練習。勉強時間には入る）</div>
+        ${(opt.more || []).map((b) => `<button class="btn ghost" style="width:100%;margin-top:10px" data-exm="${esc(b[0])}">${esc(b[1])}</button>`).join('')}
+        ${opt.due && due.left > 0 ? `<button class="btn rush-next" data-exm="exam:weak">🎯 苦手をあと ${due.left}問 ▶</button>` : ''}
+        <div class="row" style="width:100%;margin-top:14px"><button class="btn ghost" style="flex:1" data-exm="${esc(kind)}">もう1回</button><button class="btn" style="flex:1" data-exm="">とじる</button></div></div>`;
+      el.scrollTop = 0;
+    }
+    el.addEventListener('click', (e) => {
+      const xm = e.target.closest('[data-exm]');
+      if (xm) { sfx.tap(); el.remove(); render(); if (xm.dataset.exm) startQuiz(xm.dataset.exm); return; }
+      const sm = e.target.closest('[data-exs]');
+      if (sm) { const r = sm.dataset.exs; record(r); if (r === 'ok') sfx.ok(); else sfx.tap(); next(); return; }
+      const ch = e.target.closest('[data-exc]');
+      if (ch) { const id = ch.dataset.exc; if (st.on.has(id)) st.on.delete(id); else st.on.add(id); ch.classList.toggle('on', st.on.has(id)); sfx.tap(); return; }
+      const bp = e.target.closest('[data-bdp]');
+      if (bp) { const p = st.pool.find((x) => String(x.i) === bp.dataset.bdp); if (p && !st.picks.includes(p)) { st.picks.push(p); sfx.tap(); drawOrder(); } return; }
+      const br = e.target.closest('[data-bdr]');
+      if (br) { st.picks.splice(Number(br.dataset.bdr), 1); sfx.tap(); drawOrder(); return; }
+      const b = e.target.closest('[data-ex]'); if (!b) return;
+      const k = b.dataset.ex; const it = items[st.i];
+      if (k === 'quit') { if (confirm('やめる？（ここまでの答えは記録されるよ）')) finish(true); }
+      else if (k === 'pass') done('ng', '', null);
+      else if (k === 'reveal') { sfx.tap(); done(null); }
+      else if (k === 'order') { if (st.picks.length < st.pool.length) { toast('全部の語を使おう'); return; } const v = st.picks.map((p) => p.w).join(' '); done(v === it.a ? 'ok' : 'ng', '', v); }
+      else if (k === 'kwnext') { const total = (st.chips || []).length; const got = st.on.size; const r = got >= total ? 'ok' : got > 0 ? 'tri' : 'ng'; record(r); if (r === 'ok') sfx.ok(); else sfx.tap(); next(); }
+      else if (k === 'next') { sfx.tap(); next(); }
+    });
+    sfx.buzzer();
+    show();
+  }
+
+  // ---- 入口 ----
+  // exam:weak＝今日やる苦手／exam:<教科>＝テスト形式 10問／examfull:<教科>＝本番形式の通し 20問（時間をはかる）
+  function startExam(kind) {
+    if (kind === 'exam:weak') {
+      const info = dueInfo();
+      if (!info.all) { toast(weakItems().length ? '今日出す苦手はもうないよ。次は出す日が来たら出るよ 👍' : '苦手リストは空っぽ！ すごい！'); return; }
+      if (!info.left) { toast(`今日の苦手 ${WK_DAY_MAX}問はクリアずみ！ つづきは明日 👍`); return; }
+      runExam(kind, '今日やる苦手（書いて答える）', '全教科', dueItems().slice(0, info.left).map((it) => ({ ...it, due: 1 })), { due: true, coach: 'まちがえた問題は明日もう一度。3回書けたら卒業だ' });
+      return;
+    }
+    const full = kind.startsWith('examfull:'); const sub = kind.slice(kind.indexOf(':') + 1);
+    const pool = examPool(sub); const len = full ? EXAM_FULL : EXAM_LEN;
+    const weak = shuffle(pool.filter((it) => (S.weak[it.wt] || {})[it.key] && srsDue(it.wt, it.key))).slice(0, full ? 8 : 4).map((it) => ({ ...it, due: 0 }));
+    const out = weak.slice(); const seen = new Set(out.map((it) => it.a));
+    // テストで落とした形（EXAM_Q）を中心に出す。用語かき取りの言葉（読みが見えていて、漢字にする練習）は 10問中3問まで
+    const main = shuffle(pool.filter((it) => it.wt !== 'swrite')); const socs = shuffle(pool.filter((it) => it.wt === 'swrite'));
+    const take = (list, max) => { for (const it of list) { if (out.length >= max) break; if (seen.has(it.a)) continue; seen.add(it.a); out.push(it); } };
+    take(main, len - Math.min(full ? 6 : 3, socs.length)); take(socs, len); take(main, len);
+    runExam(kind, quizName(kind), sub, shuffle(out), { coach: full ? '本番も同じだ。書けなかった問題を、今日のうちに紙に3回' : undefined });
+  }
+  // 記述の「型」：穴あき（キーワードだけ書く）→ 全文（1文で書く）。穴あきで 5問中4問そろったら、次から全文
+  function startWhy(sub, force) {
+    const lv = force != null ? force : (S.whyLv[sub] || 0);
+    const pool = WQ.filter((x) => x.s === sub); if (!pool.length) { toast('まだ問題がないよ'); return; }
+    const last = S.whySeen || {}; const t = todayStr();
+    const list = shuffle(pool).sort((a, b) => (last[a.id] || '') < (last[b.id] || '') ? -1 : (last[a.id] || '') > (last[b.id] || '') ? 1 : 0).slice(0, WHY_LEN);
+    const items = list.map((x) => ({ ...x, mode: 'kw', full: lv >= 1, tag: `${sub} ・ ${lv >= 1 ? '文で書く' : 'キーワードを書く'}`, after: (res) => { S.whySeen = S.whySeen || {}; S.whySeen[x.id] = t; const e = S.wy[sub] = S.wy[sub] || { n: 0, ok: 0, tri: 0 }; e.n++; if (res === 'ok') e.ok++; else if (res === 'tri') e.tri++; } }));
+    const kind = 'why:' + sub;
+    runExam(kind, quizName(kind), sub, items, {
+      coach: lv >= 1 ? '記述は「キーワード＋文の終わり」で点が入る。型で書こう' : 'まずキーワード。これが入っていれば部分点がもらえる',
+      onFinish: (r) => { if (!r.quit && lv === 0 && r.n >= WHY_LEN && r.ok >= WHY_LEN - 1) S.whyLv[sub] = 1; },
+      more: lv === 0 ? [['why1:' + sub, '✍️ 文で書く に挑戦する ›']] : [['why0:' + sub, '🧩 キーワードだけ（穴あき）で練習する ›']],
+    });
+  }
+  // 英作文：文ごとに ①ならべかえ → ②1語だけ書く → ③全文を書く。正解で次の段階へ、まちがえたら1つ戻る
+  function startBuild() {
+    if (!BQ.length) { toast('まだ問題がないよ'); return; }
+    const lvOf = (x) => S.bld[x.en] || 0;
+    // 途中の文（②・③まで来た文）を先に仕上げる → まだの文（BUILD_Q の上から＝テストで落とした文が先）→ 全部できた文の復習
+    const rk = (x) => ({ 2: 0, 1: 1, 0: 2 }[lvOf(x)] ?? 3);
+    const list = BQ.map((x, i) => [x, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).slice(0, BUILD_LEN).map((p) => p[0]);
+    const items = shuffle(list).map((x) => {
+      const cur = lvOf(x); const lv = Math.min(2, cur);
+      const after = (res) => { S.bld[x.en] = res === 'ok' ? Math.min(3, cur + 1) : Math.max(0, lv - (res === 'ng' ? 1 : 0)); };
+      if (lv === 0) return { s: '英語', en: 1, mode: 'order', tag: '英作文 ① ならべかえ', q: x.ja, a: x.en, after };
+      if (lv === 1) {
+        let hit = false;
+        const cloze = x.en.split(' ').map((w) => { if (!hit && w.replace(/[?.,!]/g, '') === x.b) { hit = true; return '<b class="kw-y">（　　）</b>' + esc(w.slice(x.b.length)); } return esc(w); }).join(' ');
+        return { s: '英語', en: 1, tag: '英作文 ② 1語を書く', html: `${esc(x.ja)}<div class="ex-en">${cloze}</div>`, a: x.b, full2: x.en, after };
+      }
+      return { s: '英語', en: 1, stat: '英語', tag: '英作文 ③ 全文を書く', q: `英語で書こう：「${x.ja}」`, a: x.en, after };
+    });
+    runExam('build:英語', quizName('build:英語'), '英語', items, { coach: 'Does のあとは原形。疑問詞は文の最初。形で覚えよう' });
+  }
+  const buildDone = () => BQ.filter((x) => (S.bld[x.en] || 0) >= 3).length;
+  // 一覧や「今日の教科」に出す時の名前と説明。出せない時は null
+  function writeInfo(k) {
+    if (k === 'exam:weak') { const i = dueInfo(); if (!i.all && !i.done) return null; return { name: `今日やる苦手${i.left ? ` ${i.left}問` : ''}`, sub: '書いて答える ・ 3回書けたら卒業', done: i.left === 0 }; }
+    const sub = k.slice(k.indexOf(':') + 1);
+    if (k.startsWith('examfull:')) return examPool(sub).length >= 10 ? { name: `${sub} 本番形式の通し`, sub: `書いて答える ・ ${EXAM_FULL}問 ・ 時間をはかる`, done: playedToday(k) } : null;
+    if (k.startsWith('exam:')) return examPool(sub).length >= 5 ? { name: `${sub} テスト形式`, sub: `書いて答える ・ ${EXAM_LEN}問 ・ 約5分`, done: playedToday(k) } : null;
+    if (k.startsWith('why:')) return WQ.some((x) => x.s === sub) ? { name: `${sub} 理由を書く`, sub: `記述の型 ・ ${WHY_LEN}問`, done: playedToday(k) } : null;
+    if (k.startsWith('build:')) return BQ.length ? { name: '英作文の段階練習', sub: `ならべかえ → 1語 → 全文 ・ ${BUILD_LEN}文`, done: playedToday(k) } : null;
+    return null;
+  }
+  const isWriteKind = (k) => /^(exam|examfull|why|why0|why1|build):/.test(k);
+  // テスト前の3週間のどこにいるか（data.js の TEST_PHASES）
+  const testLeft = (ds = todayStr()) => (S.test.date ? diffDays(ds, S.test.date) : null);
+  const testPhase = (ds = todayStr()) => { const l = testLeft(ds); return l == null ? null : PHASES.find((p) => l <= p.from && l >= p.to) || null; };
+  // ホームのカード：今日やる苦手 ＋ テスト形式への入口
+  function prepCard() {
+    const due = dueInfo(); const total = weakItems().length; const ph = testPhase();
+    const subs = examSubs(); if (!subs.length && !total) return '';
+    const main = due.left > 0
+      ? `<button class="prep-go" data-act="quiz" data-kind="exam:weak"><span class="pg-e">🎯</span><span class="pg-t"><b>今日やる苦手：${due.left}問</b><small>書いて正解 → 1日後・3日後・7日後も書けたら卒業 🎓</small></span><span class="pg-a">▶</span></button>`
+      : `<div class="prep-ok">${due.done ? '✅ 今日の苦手はクリア！ つづきは明日' : total ? '👍 今日出す苦手はなし（出す日が来たら出るよ）' : '🎉 苦手リストは空っぽ！'}</div>`;
+    return `<div class="prep">
+      <div class="prep-h"><b>📝 書いて答える</b><span>${ph ? esc(ph.title) : 'テストと同じ形で練習'}</span></div>
+      ${main}
+      <div class="prep-row">${subs.map((s) => `<button data-act="quiz" data-kind="${ph && ph.id === 'full' ? 'examfull' : 'exam'}:${esc(s)}">${playedToday('exam:' + s) || playedToday('examfull:' + s) ? '✓ ' : ''}${esc(s)}</button>`).join('')}<button data-tab="game">ほか ›</button></div>
+      <div class="prep-f">🎓 卒業 <b>${S.grad || 0}</b>問 ・ 苦手 のこり <b>${total}</b>問</div></div>`;
+  }
+  // ゲーム画面の「テスト形式」の段
+  function writeTiles() {
+    const t = (k, cls) => { const x = writeInfo(k); return x ? `<button class="tile ${cls}" data-act="quiz" data-kind="${esc(k)}"><span class="t-e">${kindIcon(k)}</span><span class="t-n">${esc(x.name)}</span><span class="t-b">${x.done ? '✓ 今日やった' : esc(x.sub.split(' ・ ').slice(-1)[0])}</span></button>` : ''; };
+    const html = t('exam:weak', 'gc-weak') + examSubs().map((s) => t('exam:' + s, 'gc-exam')).join('') + ['理科', '社会', '国語'].map((s) => t('why:' + s, 'gc-why')).join('') + t('build:英語', 'gc-why') + (testPhase() ? examSubs().map((s) => t('examfull:' + s, 'gc-exam')).join('') : '');
+    return html ? `<div class="sec-title"><h2>📝 テスト形式（書いて答える）</h2><span>4択なし ・ 0P（記録と時間だけ）</span></div><div class="tiles">${html}</div>` : '';
+  }
+
+  function testPhaseLine() {
+    const ph = testPhase(); const rg = typeof NEXT_TEST !== 'undefined' && NEXT_TEST.range ? Object.entries(NEXT_TEST.range) : [];
+    return (ph ? `<div class="note" style="margin-top:6px">▶ ${esc(ph.title)}<br>${esc(ph.why)}</div>` : S.test.date ? '' : '<div class="note" style="margin-top:6px">日付を入れると、3週間前から「苦手を書いて消す → テスト形式 → 本番形式の通し」の順に出るよ</div>')
+      + (rg.length ? `<div class="note" style="text-align:left;margin-top:8px">${rg.map(([s, x]) => `<b>${esc(s)}</b>：${esc(x)}`).join('<br>')}</div>` : '');
   }
 
   // ---------- 24秒ラッシュ：2択をどんどん。まちがえると2秒へる（2026-11-05） ----------
@@ -2014,7 +2382,7 @@ function calcAllowance(st, ym, today, cfg) {
         st.combo = 0; st.miss.push(q); st.end -= RUSH.penalty * 1000;
         if (q.ekid) { ekMark(q.ekid, false); save(); }
         const wk = q.gen ? null : S.weak[q.type];
-        if (wk && (wk[q.key] || (st.added || 0) < 3)) { if (!wk[q.key]) st.added = (st.added || 0) + 1; wk[q.key] = (wk[q.key] || 0) + 1; }
+        if (wk && (wk[q.key] || (st.added || 0) < 3)) { if (!wk[q.key]) st.added = (st.added || 0) + 1; wk[q.key] = (wk[q.key] || 0) + 1; srsMiss(q.type, q.key); }
         b.classList.add('ng'); sfx.ng(); buzz(60);
         el.classList.remove('fever'); q$('.rush-cb').textContent = '';
         el.querySelectorAll('.rush-b').forEach((x) => { if (x.dataset.c === q.answer) x.classList.add('ok'); });
