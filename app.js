@@ -623,6 +623,14 @@ function calcAllowance(st, ym, today, cfg) {
       <div class="xpbar"><i style="width:${pct}%"></i></div><div class="xpnum">${S.xp} XP${nx ? ` ／ 次の「${esc(nx[1])}」まで ${nx[0] - S.xp}` : ''} <span class="ranklink">ランク・バッジ ›</span></div></div>
       <div class="top-side"><div class="tickets">🎟️ ${S.tickets}</div><button class="gear" data-tab="set" aria-label="設定">⚙️</button></div></div>`;
   }
+  // 2026-12-16：シーズン4 が解放されたのに1回も引かれず、チケットが 14枚たまっていた → まだ出ていないカードがあって 3枚以上たまっている時だけ、ホームからガチャへ1タップ
+  // （表示だけ。チケットの配り方・排出率は変えない）
+  function gachaCall() {
+    const rest = tradable().length;
+    if (S.tickets < 3 || !rest) return '';
+    const name = s4Open() ? CARDS4_NAME : s3Open() ? CARDS3_NAME : s2Open() ? CARDS2_NAME : 'シーズン1';
+    return `<button class="gachacall" data-tab="gacha"><span class="gc-e">🎟️</span><span class="gc-t"><b>ガチャが ${S.tickets}回 まわせる！</b><small>${esc(name)} ・ まだ出ていないカード ${rest}種</small></span><span class="gc-a">›</span></button>`;
+  }
   function viewHome() {
     const t = todayStr(); const d = S.days[t] || { m: [], pts: 0, win: false, ck: 0 };
     const st = streak(); const today = played(t); const best = bestStreak();
@@ -644,7 +652,7 @@ function calcAllowance(st, ym, today, cfg) {
           <div class="tx"><div class="lb">${esc(m.label)}</div><div class="mt">${esc(m.sub)} ・ ${m.pts}P${ALLOWANCE.stdMissions.includes(m.id) ? '' : ' ・ おこづかい対象外'}</div>${m.id === 'kanji' && !done ? `<button class="kw-go" data-act="quiz" data-kind="kwrite">✍️ 漢字かき取り（アプリが${KANJI_WRITE_LEN}問出す）›</button>` : ''}</div>
           <button class="shoot-btn" data-act="mission" data-id="${esc(m.id)}">${done ? '✓ IN' : 'SHOOT'}</button></div>`;
     };
-    return header() + (S.timer ? timerCard() : '') + coachBox() + dayCard() + prepCard() + minLine() + liveHero() + `
+    return header() + (S.timer ? timerCard() : '') + coachBox() + gachaCall() + dayCard() + prepCard() + minLine() + liveHero() + `
       <div class="status">
         <div class="st-streak"><span class="flame ${today ? '' : 'cold'}">🔥</span><b>${st}</b><small>日連続</small>${best > st && best >= 3 ? `<small class="st-best">ベスト${best}日</small>` : ''}</div>
         <div class="st-score"><span class="lbl">YOU</span><b class="sc">${d.pts}</b><span class="vs">VS</span><b class="sc away">${RIVAL.score}</b><span class="lbl"><i class="rv-e">${todayRival().e}</i>${esc(todayRival().name)}</span></div>

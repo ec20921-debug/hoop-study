@@ -515,7 +515,23 @@ function calcAllowance(st, ym, today, cfg) {
       <div class="lvup-name">${todayRival().e} ${esc(todayRival().name)}に かった！</div>
       <div class="reward-big">🎟️ ガチャチケット ゲット！</div>`, { lockMs: 1200 });
   }
-  function bigWinOv() {
+  // need（🔥まで あと何分）が ある時は、BIG WIN の 画面の 中に ライブの ボタンを 出す。返り値 true＝ライブを おした
+  // 2026-12-16：さそいを BIG WIN の「つぎの 画面」に 出したら、BIG WIN を 見て アプリを とじた日に さそいまで とどかなかった → 同じ 画面に まとめる（数え方は かえない）
+  function bigWinOv(need) {
+    if (need) {
+      liveNudgeDay = todayStr(); day().nz = 'seen'; save(); flushSoon();
+      sfx.fanfare(); confetti(220); emojiRain(['💰', '🔥', '🏆', '💖'], 30);
+      let go = false;
+      return overlay(`<div class="tut"><div class="lvup-title" style="font-size:46px">BIG WIN!!</div>
+        <div class="lvup-name">べんきょう ${ALLOWANCE.bigWinMissions}つ クリア！</div>
+        <div class="reward-big">💰 おこづかい +${ALLOWANCE.bigWin}円！</div>
+        <p style="margin:12px 0;line-height:1.7">あと <b>${need}ふん</b>で 🔥が ついて「べんきょうした 日」に なるよ</p>
+        <button class="bigbtn live" data-nx="live">🎤 このまま ライブ<small>1きょくめは 🇰🇷 かんこくご ラッシュ（30びょう）</small></button>
+        <button class="btn ghost" style="width:100%;margin-top:12px" data-nx="x">きょうは おわり</button></div>`, {
+        closeOnTap: false, cls: 'solid',
+        onMount: (el, close) => el.addEventListener('click', (e) => { const b = e.target.closest('[data-nx]'); if (!b) return; go = b.dataset.nx === 'live'; if (go) liveUnlock(); day().nz = go ? 'go' : 'x'; save(); flushSoon(); sfx.tap(); close(); }),
+      }).then(() => go);
+    }
     sfx.fanfare(); setTimeout(() => { confetti(220); emojiRain(['💰', '🔥', '🏆', '💖'], 30); buzz([30, 40, 30]); }, 200);
     return overlay(`<div class="lvup-title" style="font-size:56px">BIG WIN!!</div><div class="lvup-rank">🔥🏆🔥</div>
       <div class="lvup-name">べんきょう ${ALLOWANCE.bigWinMissions}つ クリア！</div>
@@ -550,7 +566,7 @@ function calcAllowance(st, ym, today, cfg) {
   async function afterEffects(r) {
     render();
     if (r.win) await winOv();
-    if (r.big) await bigWinOv();
+    if (r.big) r.live = await bigWinOv(r.need);
     if (r.streakBonus) { sfx.coin(); toast(`🔥 ${streak()}日連続ボーナス！ チケット +${r.streakBonus}`); }
     if (r.levelUp) await levelUpOv(r.newRank);
     render();
@@ -1023,6 +1039,8 @@ function calcAllowance(st, ym, today, cfg) {
     d.m.push(id);
     const r = addPoints(m.pts, 'mission', m.label, m.sub, { mission: id });
     render();
+    // 「もう おわった」で BIG WIN に なって、🔥が まだの 時は、BIG WIN の 画面で そのまま ライブに さそう
+    if (r.big && asked === 'done') r.need = needMin();
     await shootOv(m.pts + (r.tipoff ? 1 : 0), r.tipoff ? '🌅 今日の1つ目ボーナス +1' : null);
     await afterEffects(r);
     // おこづかいの手応え：基本ミッションを決めるたびに BIG WIN までの残りを知らせる
@@ -1031,6 +1049,7 @@ function calcAllowance(st, ym, today, cfg) {
     // 「もう おわった」で おした時、きょうの 🔥（5ふん）が まだなら、その場で ライブに さそう（1日1回）
     // 2026-12-01：11/28 の しらせ（トースト）の あとも タイマー 0日・分数 0 → 紙の あとに アプリを ひらく 流れに 合わせて、「いま ライブで あと◯ふん」を 1タップに する（数え方は かえない）
     // 2026-12-13：さそいが 1つめの「もう おわった」の 直後に 出て、のこりの チェックの とちゅうで「また こんど」に なりがちだった（見た4日・おした1日）→ 基本ミッションが ぜんぶ おわった（BIG WIN の）あとに 出す（数え方は かえない）
+    if (r.need) { if (r.live) { if (document.querySelector('.ov')) toast('🎤 ホームの「ライブ スタート」から はじめてね', 3000); else liveStart(); } return; }
     const need = asked === 'done' && left <= 0 ? needMin() : 0;
     if (need) await liveNudge(need, true);
   }
