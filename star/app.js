@@ -637,7 +637,16 @@ function calcAllowance(st, ym, today, cfg) {
   }
   // ② ゲームは「5もん だけ」。けいさんを いちばん大きく、リスニング・都道府県も えらべる（おわったら すぐ ③ ガチャへ）
   // 5もんの ゲームでは「ぜんぶ せいかいで 🎟️」はない（10問の時だけ。チケットの くばり方は前と同じ）
+  // 2026-12-16：ゲームを 3つに しぼる期間か
+  const focusOn = () => typeof FOCUS_GAMES !== 'undefined' && !!FOCUS_GAMES.until && todayStr() <= FOCUS_GAMES.until;
   function shortGames() {
+    if (focusOn()) {
+      // 漢字よみ（いちばん とくい）→ けいさん → さいごは かんこくご で おわる
+      const k = (kind) => playedToday(kind) ? ' ✓' : '';
+      return `<button class="bigbtn short" data-act="short" data-kind="kanji">漢 かんじ よみ ${SHORT_LEN}もん${k('kanji')}<small>いちばん とくいな ゲーム ・ さっと おわるよ ▶</small></button>
+      <div class="shorts">${[['calc', '🧮', 'けいさん'], ['kr', '<b class="ti-kr">한</b>', 'かんこくご']].map(([kk, e, n]) => `<button class="sbtn" data-act="short" data-kind="${kk}">${e} ${n}${k(kk)}<small>${SHORT_LEN}もん</small></button>`).join('')}</div>
+      <div class="focus-n">ふゆやすみは この 3つだけ ・ さいごは かんこくご で おわろう 🎤</div>`;
+    }
     const more = [['kr', '<b class="ti-kr">한</b>', 'かんこくご'], ['listen', '🎧', 'リスニング'], ...(qaSubjects().includes('都道府県') ? [['qa:都道府県', '🗾', 'とどうふけん']] : [])];
     return `<button class="bigbtn short" data-act="short" data-kind="calc">🧮 けいさん ${SHORT_LEN}もん<small>レベル ${'★'.repeat(calcLv())}${'☆'.repeat(CALC_LV_MAX - calcLv())} ・ さっと おわるよ ▶</small></button>
       <button class="bigbtn rush" data-act="rushmenu">⚡ ${RUSH.sec}びょう ラッシュ<small>けいさん・とどうふけん・えいご・かんこくご</small></button>
@@ -656,6 +665,11 @@ function calcAllowance(st, ym, today, cfg) {
   function gameKinds() { return ['speak', 'listen', 'calc', 'kanji', 'kr', ...qaSubjects().map((x) => 'qa:' + x)]; }
   const playedToday = (k) => ((S.days[todayStr()] || {}).qk || []).includes(k);
   function autoPick() {
+    if (focusOn()) {
+      const k = FOCUS_GAMES.kinds.find((x) => !playedToday(x));
+      if (k) return { kind: k, why: k === 'kr' ? 'さいごは かんこくご！' : `きょうの ${SHORT_LEN}もん` };
+      return { kind: 'kr', why: 'もう1回 かんこくご！' };
+    }
     const d = S.days[todayStr()] || {};
     const n = weakTotal();
     if (n >= WEAK_BONUS_MIN && !d.wkt) return { kind: 'weak', why: `まちがえた 問題が ${n}こ。ぜんぶ せいかいで 🎟️` };
@@ -863,7 +877,20 @@ function calcAllowance(st, ym, today, cfg) {
       <div class="pg-h">ゲームで あそぼう</div>
       <div class="pg-s">1問 せいかいで 1ポイント。ぜんぶ せいかいなら 🎟️！</div>
       ${heroButton()}
-      <div class="sec-title"><h2>⚡ ${RUSH.sec}びょう ラッシュ</h2><span>2たくを どんどん</span></div>
+      ${focusOn() ? `<div class="sec-title"><h2>ふゆやすみの 3つ</h2></div>
+      <div class="tiles">
+        ${tile('kanji', 'gc-kanji', best('kanji'))}
+        ${tile('calc', 'gc-plural', best('calc'))}
+        ${tile('kr', 'gc-kr', best('kr'))}
+      </div>
+      <details class="more-box"><summary>おやすみ中の ゲーム<small>ふゆやすみの あいだは おやすみ</small></summary>
+      <div class="rush-tiles">${rushTiles()}</div>
+      <div class="tiles">
+        ${tile('speak', 'gc-speak', best('speak', SPEAK_LEN), 'speak')}
+        ${tile('listen', 'gc-listen', best('listen'))}
+        ${tile('weak', 'gc-weak', `👾 ボス戦 ・ ${weakN}問`)}
+        ${qaTiles}
+      </div></details>` : `<div class="sec-title"><h2>⚡ ${RUSH.sec}びょう ラッシュ</h2><span>2たくを どんどん</span></div>
       <div class="rush-tiles">${rushTiles()}</div>
       <div class="sec-title"><h2>じぶんで えらぶ</h2></div>
       <div class="tiles">
@@ -874,7 +901,7 @@ function calcAllowance(st, ym, today, cfg) {
         ${tile('kr', 'gc-kr', best('kr'))}
         ${tile('weak', 'gc-weak', `👾 ボス戦 ・ ${weakN}問`)}
         ${qaTiles}
-      </div>
+      </div>`}
       ${chalRow()}`;
   }
   function phaseOf(left) { return left == null ? null : ROADMAP.findIndex((p) => left <= p.from && left >= p.to); }

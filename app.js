@@ -631,6 +631,19 @@ function calcAllowance(st, ym, today, cfg) {
     const name = s4Open() ? CARDS4_NAME : s3Open() ? CARDS3_NAME : s2Open() ? CARDS2_NAME : 'シーズン1';
     return `<button class="gachacall" data-tab="gacha"><span class="gc-e">🎟️</span><span class="gc-t"><b>ガチャが ${S.tickets}回 まわせる！</b><small>${esc(name)} ・ まだ出ていないカード ${rest}種</small></span><span class="gc-a">›</span></button>`;
   }
+  // 2026-12-16：英検メニューが 11/12 から開かれていなかった（本番 1/17）→ 本番の前の日まで、今日のメニューが残っている間は
+  // ホームのいちばん上に「まず英検」を出す。ガチャへの1タップは英検のあと（表示だけ。点・チケット・おこづかいは変えない）
+  const ekFirstOn = () => ekLeft() >= 1 && ekMenuLeft().length > 0;
+  function ekFirst() {
+    if (!ekFirstOn()) return '';
+    const left = ekLeft(); const m = ekMenu(); const due = ekMockDue();
+    const items = m.m.map((s, i) => `${m.done.includes(i) ? '✓' : '①②③'[i]}${ekSlotName(s)}`).join(' ');
+    return `<div class="ek-first"><div class="ekf-h">🏆 きょうは まず英検<span>本番まで あと <b>${left}</b> 日</span></div>
+      <div class="ekf-s">${S.ek.scout ? `${esc(items)}（${m.done.length}/${m.m.length}）・ 約7分` : `まず今の力をチェック ・ ${ekScoutN()}問・約6分`}</div>
+      <button class="btn big" data-act="ekgo">${m.done.length ? '▶ つづきから' : '▶ 英検 START'}</button>
+      ${due ? `<button class="btn ghost ekf-mock" data-act="ekmock" data-id="${due.id}">🏟️ ${esc(due.name)}もやる（約20分）</button>` : ''}
+      <small class="ekf-n">終わったら、いつものミッションとガチャへ 🏀</small></div>`;
+  }
   function viewHome() {
     const t = todayStr(); const d = S.days[t] || { m: [], pts: 0, win: false, ck: 0 };
     const st = streak(); const today = played(t); const best = bestStreak();
@@ -652,7 +665,7 @@ function calcAllowance(st, ym, today, cfg) {
           <div class="tx"><div class="lb">${esc(m.label)}</div><div class="mt">${esc(m.sub)} ・ ${m.pts}P${ALLOWANCE.stdMissions.includes(m.id) ? '' : ' ・ おこづかい対象外'}</div>${m.id === 'kanji' && !done ? `<button class="kw-go" data-act="quiz" data-kind="kwrite">✍️ 漢字かき取り（アプリが${KANJI_WRITE_LEN}問出す）›</button>` : ''}</div>
           <button class="shoot-btn" data-act="mission" data-id="${esc(m.id)}">${done ? '✓ IN' : 'SHOOT'}</button></div>`;
     };
-    return header() + (S.timer ? timerCard() : '') + coachBox() + gachaCall() + dayCard() + prepCard() + minLine() + liveHero() + `
+    return header() + ekFirst() + (S.timer ? timerCard() : '') + coachBox() + (ekFirstOn() ? '' : gachaCall()) + dayCard() + prepCard() + minLine() + liveHero() + `
       <div class="status">
         <div class="st-streak"><span class="flame ${today ? '' : 'cold'}">🔥</span><b>${st}</b><small>日連続</small>${best > st && best >= 3 ? `<small class="st-best">ベスト${best}日</small>` : ''}</div>
         <div class="st-score"><span class="lbl">YOU</span><b class="sc">${d.pts}</b><span class="vs">VS</span><b class="sc away">${RIVAL.score}</b><span class="lbl"><i class="rv-e">${todayRival().e}</i>${esc(todayRival().name)}</span></div>
@@ -675,10 +688,11 @@ function calcAllowance(st, ym, today, cfg) {
   const playedToday = (k) => ((S.days[todayStr()] || {}).qk || []).includes(k);
   function autoPick() {
     // 今日の教科のゲームで、まだやっていないものを先に
+    // 2026-12-16：本番まで英検を先に（今日のメニューが残っている間だけ）
+    const ek = ekAutoPick(); if (ek) return ek;
     const pl = planFor(todayStr());
     const ps = planSteps(pl).find((s) => !s.done && s.act.includes('omakase'));
     if (ps) return { kind: ps.k, why: `今日は${pl.name}！` };
-    const ek = ekAutoPick(); if (ek) return ek;
     const d = S.days[todayStr()] || {};
     const n = weakTotal();
     const vw = PAST_FORMS.filter((w) => S.weak.past[w[0]]).length + THIRD_FORMS.filter((w) => S.weak.third[w[0]]).length;
@@ -922,6 +936,9 @@ function calcAllowance(st, ym, today, cfg) {
     // 連続が切れた日（今日はまだ0本）：ベスト記録を見せて、今日を「新しい1日目」にする
     const broke = !played(t) && st === 0 && best >= 3;
     if (broke) add('restart', 'fire');
+    // 2026-12-16：英検のメニューが残っている日は、英検をいちばん先に言う
+    const ekFirstNow = v.ekDays > 1 && (!S.ek.scout || ekMenuLeft().length);
+    if (ekFirstNow) add(S.ek.scout ? 'ekMenu' : 'ekScout', 'fire');
     // 今日の教科（曜日割）。まず何をやるかを言い切る。3本終わったら明日の教科を予告
     if (pp.all) add('dayDone', 'fire');
     else if (pl.test != null) add('testMode', 'think');
@@ -930,8 +947,7 @@ function calcAllowance(st, ym, today, cfg) {
     if (v.ekDays === 0) add('ekToday', 'fire');
     else if (v.ekDays === 1) add('ekEve', 'wink');
     else if (v.ekDays > 1) {
-      if (!S.ek.scout) add('ekScout', 'fire');
-      else if (ekMenuLeft().length) add('ekMenu', 'fire');
+      if (ekFirstNow) { /* 上で言った */ }
       else if (v.ekMock) add('ekMock', 'think');
       else if (v.ekDays <= 14) add('ekFinal', 'wink');
     }

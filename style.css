@@ -1037,3 +1037,13 @@ body.live-on #app, body.live-on .tabbar { pointer-events: none; }
 .bd-w { padding: 10px 12px; border-radius: 12px; background: var(--card); border: 2px solid var(--line); color: var(--text); font-size: 17px; font-family: ui-monospace, Menlo, monospace; }
 .bd-w.on { border-color: var(--cyan); background: #143a7a; }
 .bd-w.used { opacity: .25; pointer-events: none; }
+
+/* 2026-12-16 ホームのいちばん上の「きょうは まず英検」 */
+.ek-first { margin: 6px 0 10px; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, #12326b, #1b2a55); border: 2px solid #5b8cff; box-shadow: 0 0 18px #3f6fd855; }
+.ekf-h { font-weight: 800; font-size: 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ekf-h span { font-size: 13px; font-weight: 600; opacity: .9; }
+.ekf-h b { font-size: 20px; color: var(--yellow); }
+.ekf-s { font-size: 13px; opacity: .85; margin: 6px 0 10px; }
+.ek-first .btn.big { width: 100%; }
+.ekf-mock { width: 100%; margin-top: 8px; }
+.ekf-n { display: block; margin-top: 8px; font-size: 12px; opacity: .75; text-align: center; }

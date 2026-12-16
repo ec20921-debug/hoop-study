@@ -1084,3 +1084,9 @@ body.live-on .qbody.result > .row, body.live-on .qbody.result [data-q="gacha"], 
 .cl-i.lock { opacity: .5; }
 /* ライブ／試合の あいだは、下の ホームや タブを 押せないように する（連打で 下の ボタンに 当たらない） */
 body.live-on #app, body.live-on .tabbar { pointer-events: none; }
+
+/* 2026-12-16 ゲームを 3つに しぼる */
+.focus-n { margin-top: 8px; font-size: 12px; text-align: center; opacity: .8; }
+.more-box { margin-top: 12px; }
+.more-box summary { cursor: pointer; padding: 8px 4px; opacity: .8; }
+.more-box summary small { margin-left: 8px; font-size: 11px; opacity: .8; }
