@@ -1047,3 +1047,14 @@ body.live-on #app, body.live-on .tabbar { pointer-events: none; }
 .ek-first .btn.big { width: 100%; }
 .ekf-mock { width: 100%; margin-top: 8px; }
 .ekf-n { display: block; margin-top: 8px; font-size: 12px; opacity: .75; text-align: center; }
+
+/* 2026-12-16 公式の過去問：大問ごとに入れる */
+.ek-past2 { margin-top: 8px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.ek-past2.done { opacity: .95; }
+.ekp-h { display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
+.ekp-h small { opacity: .75; font-weight: 700; }
+.ekp-w { margin-top: 6px; font-size: 13px; }
+.ek-past2 details summary { cursor: pointer; margin-top: 6px; font-size: 13px; opacity: .85; }
+.ekp-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.ekp-i { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+.ekp-i .inp { width: 100%; text-align: center; }

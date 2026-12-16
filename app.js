@@ -642,6 +642,7 @@ function calcAllowance(st, ym, today, cfg) {
       <div class="ekf-s">${S.ek.scout ? `${esc(items)}（${m.done.length}/${m.m.length}）・ 約7分` : `まず今の力をチェック ・ ${ekScoutN()}問・約6分`}</div>
       <button class="btn big" data-act="ekgo">${m.done.length ? '▶ つづきから' : '▶ 英検 START'}</button>
       ${due ? `<button class="btn ghost ekf-mock" data-act="ekmock" data-id="${due.id}">🏟️ ${esc(due.name)}もやる（約20分）</button>` : ''}
+      ${!due && ekPastDue() ? `<button class="btn ghost ekf-mock" data-tab="eiken">📄 公式の過去問 ${esc(ekPastDue().n)}の日（英検カップへ）</button>` : ''}
       <small class="ekf-n">終わったら、いつものミッションとガチャへ 🏀</small></div>`;
   }
   function viewHome() {
@@ -2580,6 +2581,15 @@ function calcAllowance(st, ym, today, cfg) {
   // 模試：予定の日が来ていて、まだ終わっていない最初の1つ
   const ekMockDone = (def) => { const r = S.ek.mocks[def.id]; return !!(r && r.r && r.l); };
   const ekMockDue = () => (ekLeft() > 0 ? EK_MOCKS.find((d) => todayStr() >= d.from && !ekMockDone(d)) || null : null);
+  // 公式の過去問：目安の日が来て、まだ点が入っていない回（2026-12-16）
+  const ekPastDone = (id) => { const x = (S.ek.past || {})[id]; return !!(x && (x.r != null || x.l != null)); };
+  const ekPastDue = () => (ekLeft() > 0 ? EK_PAST_PLAN.find((p) => todayStr() >= p.from && !ekPastDone(p.id)) || null : null);
+  // 大問ごとの点から「いちばん伸ばせる大問」（正答率がいちばん低いところ）
+  function ekPastWeak(parts) {
+    let worst = null; let low = 2;
+    Object.keys(parts || {}).forEach((k) => { const v = parts[k]; if (v == null) return; const r = v / EIKEN.counts[k]; if (r < low) { low = r; worst = k; } });
+    return worst && low < 0.9 ? worst : null;
+  }
   // ---------- 予想スコア（本番の問題数で重みづけ。公式の合否判定ではない） ----------
   function ekEstimate() {
     const calc = (parts) => { let sum = 0; let known = 0; let tot = 0; parts.forEach((p) => { const c = EIKEN.counts[p]; const x = ekRate(p, 2); tot += c; if (x != null) { sum += x * c; known += c; } }); return known >= tot * 0.5 ? Math.round((sum / known) * tot) : null; };
@@ -2631,7 +2641,16 @@ function calcAllowance(st, ym, today, cfg) {
     const passBtn = left < 0 && !S.ek.pass ? '<button class="btn big" data-act="ekpass" style="margin-top:10px">🎉 合格した！</button>' : '';
     const practice = ['w', ...ekParts('r'), ...ekParts('l')].map((k) => { const p = EK_PARTS[k]; const r = ekRate(k); return `<button class="tile ek-tile" data-act="ekmore" data-kind="${k}"><span class="t-e">${p.icon}</span><span class="t-n">${esc(p.name)}</span><span class="t-b">${r == null ? 'NEW' : `最近 ${Math.round(r * 100)}%`}</span></button>`; }).join('');
     const mockRow = (d) => { const x = S.ek.mocks[d.id]; const done = ekMockDone(d); const now = todayStr() >= d.from; return `<div class="ek-mock ${done ? 'done' : now ? 'now' : ''}"><span class="ek-sn"><b>${done ? '✓ ' : ''}${esc(d.name)}</b><small>${done ? `R ${x.r.ok}/${x.r.n} ・ L ${x.l.ok}/${x.l.n}` : x && (x.r || x.l) ? '後半が残っているよ' : `${d.kind === 'full' ? `${ekTotal('r') + ekTotal('l')}問・約${EIKEN.readingMin + EIKEN.listenMin}分（前半後半に分けてOK）` : `約20問・約${EIKEN.miniReadingMin + 10}分`} ・ ${Number(d.from.slice(5, 7))}/${Number(d.from.slice(8))}〜`}</small></span>${done ? '' : `<button class="btn ${now ? '' : 'ghost'}" data-act="ekmock" data-id="${d.id}">${x && (x.r || x.l) ? 'つづき' : 'やる'}</button>`}</div>`; };
-    const pastRows = ['p1', 'p2', 'p3'].map((id, n) => { const x = (S.ek.past || {})[id] || {}; return `<div class="ek-past"><span>${'①②③'[n]}</span><input class="inp" inputmode="numeric" id="ekp-r-${id}" value="${esc(x.r == null ? '' : x.r)}" placeholder="R /${ekTotal('r')}"><input class="inp" inputmode="numeric" id="ekp-l-${id}" value="${esc(x.l == null ? '' : x.l)}" placeholder="L /${ekTotal('l')}"><button class="btn ghost" data-act="ekpast" data-id="${id}">保存</button></div>`; }).join('');
+    const pastRows = EK_PAST_PLAN.map((p, n) => {
+      const x = (S.ek.past || {})[p.id] || {}; const pt = x.parts || {};
+      const got = x.r != null || x.l != null; const weak = ekPastWeak(pt);
+      const inp = (k) => `<label class="ekp-i"><small>${esc(EK_PARTS[k].name.replace(/ .*/, ''))}${k[0] === 'l' ? '(L)' : ''}</small><input class="inp" inputmode="numeric" id="ekp-${k}-${p.id}" value="${esc(pt[k] == null ? '' : pt[k])}" placeholder="/${EIKEN.counts[k]}"></label>`;
+      return `<div class="ek-past2 ${got ? 'done' : ''}"><div class="ekp-h"><span>${'①②③'[n]} ${esc(p.n)}</span><small>${got ? `R ${x.r == null ? '？' : x.r}/${ekTotal('r')} ・ L ${x.l == null ? '？' : x.l}/${ekTotal('l')}` : `${Number(p.from.slice(5, 7))}/${Number(p.from.slice(8))}ごろ`}</small></div>
+        ${weak ? `<div class="ekp-w">🎯 いちばん伸ばせるのは <b>${esc(EK_PARTS[weak].name)}</b>。毎日のメニューで先に出すよ</div>` : ''}
+        <details ${got ? '' : 'open'}><summary>${got ? '点を直す' : '大問ごとに、正解した数を入れる'}</summary>
+          <div class="ekp-g">${Object.keys(EIKEN.counts).map(inp).join('')}</div>
+          <button class="btn ghost" data-act="ekpast" data-id="${p.id}">保存</button></details></div>`;
+    }).join('');
     return header() + `
       <div class="ek-hero"><div class="ek-h-l">🏆 英検カップ</div>
         <div class="ek-h-t">${esc(EIKEN.name)} ${left > 0 ? `あと <b>${left}</b> 日` : left === 0 ? '<b>今日が本番！</b>' : 'おつかれさま！'}</div>
@@ -2641,6 +2660,7 @@ function calcAllowance(st, ym, today, cfg) {
       </div>
       ${ekMenuCard()}
       ${due ? `<div class="ek-due"><span>🏟️ 練習試合の時期だよ：<b>${esc(due.name)}</b></span><button class="btn" data-act="ekmock" data-id="${due.id}">やる ▶</button></div>` : ''}
+      ${ekPastDue() ? `<div class="ek-due"><span>📄 公式の過去問の日だよ：<b>${esc(ekPastDue().n)}</b>（下の「公式の過去問」から）</span></div>` : ''}
       <div class="sec-title"><h2>📖 単語</h2><span>おぼえた ${mw} ／ 目標 ${EK_WORD_GOAL}</span></div>
       <div class="progress" style="margin-top:0"><i style="width:${Math.min(100, (mw / EK_WORD_GOAL) * 100)}%"></i></div>
       <p class="note">正解すると間をあけてまた出るよ。別の日にも正解できたら「おぼえた」。${left >= 0 ? `<button class="ek-link" data-act="rush" data-mode="ek">⚡ ${RUSH.sec}秒ラッシュ（単語）</button>` : ''}</p>
@@ -2651,7 +2671,7 @@ function calcAllowance(st, ym, today, cfg) {
       <div class="sec-title"><h2>🏟️ 模試</h2><span>時間を計って本番と同じ形で</span></div>
       <div class="ek-mocks">${EK_MOCKS.map(mockRow).join('')}</div>
       <div class="sec-title"><h2>📄 公式の過去問</h2><span>本物でいちばん力がわかる</span></div>
-      <div class="ek-pastbox"><p class="note" style="margin-top:0">英検の公式サイトで3回分（問題・音声・解答）が見られるよ。紙に印刷して、本番みたいに解こう。⏱タイマーも使ってね。点数を入れると上のゲージにも出るよ。</p>
+      <div class="ek-pastbox"><p class="note" style="margin-top:0">英検の公式サイトで3回分（問題・音声・解答）が見られるよ。紙に印刷して、本番みたいに解こう（リーディング35分・⏱タイマーも使ってね）。丸つけしたら、大問ごとに正解の数を入れてね。上のゲージに出て、弱い大問が毎日のメニューに先に出るよ。</p>
         <a class="btn ghost ek-a" href="${esc(EIKEN.officialUrl)}" target="_blank" rel="noopener">公式の過去問ページを開く ↗</a>
         ${pastRows}</div>
       <div class="sec-title"><h2>✅ 当日までのチェック</h2><span>${EK_DAY_CHECKS.filter((c) => S.ek.checks[c.id]).length}/${EK_DAY_CHECKS.length}</span></div>
@@ -3760,10 +3780,17 @@ function calcAllowance(st, ym, today, cfg) {
     else if (act === 'ekmock') { sfx.tap(); ekStartMock(a.dataset.id); }
     else if (act === 'ekcheck') { sfx.tap(); S.ek.checks[a.dataset.id] = !S.ek.checks[a.dataset.id]; save(); render(); }
     else if (act === 'ekpast') {
-      const num = (v, max) => { const n = parseInt(String(v).replace(/[^0-9]/g, ''), 10); return Number.isFinite(n) ? Math.min(max, n) : null; };
-      const id = a.dataset.id; const r = num($('#ekp-r-' + id).value, ekTotal('r')); const l = num($('#ekp-l-' + id).value, ekTotal('l'));
+      // 2026-12-16：大問ごとに入れる。はじめて入れた回だけ、その結果を形式ごとの正答率に足す（弱い大問がメニューに先に出る）
+      const num = (v, max) => { const n = parseInt(String(v == null ? '' : v).replace(/[^0-9]/g, ''), 10); return Number.isFinite(n) ? Math.min(max, n) : null; };
+      const id = a.dataset.id; const parts = {};
+      Object.keys(EIKEN.counts).forEach((k) => { const el = $('#ekp-' + k + '-' + id); const v = el ? num(el.value, EIKEN.counts[k]) : null; if (v != null) parts[k] = v; });
+      const sum = (sec) => { const ks = ekParts(sec).filter((k) => parts[k] != null); return ks.length ? ks.reduce((t, k) => t + parts[k], 0) : null; };
+      const r = sum('r'); const l = sum('l');
       if (r == null && l == null) { toast('点数を入れてね'); return; }
-      S.ek.past[id] = { r, l, date: todayStr() }; save(); logEvent('eiken_past', `${EIKEN.name} 公式の過去問 ${id}`, '英語', 0, { r, l }); sfx.coin(); toast('記録したよ 📄'); render();
+      const prev = (S.ek.past || {})[id] || {};
+      if (!prev.fed) Object.keys(parts).forEach((k) => { const ok = parts[k]; for (let i = 0; i < EIKEN.counts[k]; i++) ekStat(k, i < ok); });
+      S.ek.past[id] = { r, l, parts, date: todayStr(), fed: 1 }; save(); logEvent('eiken_past', `${EIKEN.name} 公式の過去問 ${id}`, '英語', 0, { r, l, parts }); sfx.coin();
+      const w = ekPastWeak(parts); toast(w ? `記録したよ 📄 次は ${EK_PARTS[w].name} を重点に！` : '記録したよ 📄'); render();
     } else if (act === 'ekpass') {
       if (!confirm('合格おめでとう！ 記録していい？')) return;
       S.ek.pass = todayStr(); save(); logEvent('eiken_pass', `${EIKEN.name} 合格`, '英語', 0, {}); sfx.fanfare(); confetti(240); emojiRain(['🏅', '🍣', '🎉', '🏀'], 30); render();
