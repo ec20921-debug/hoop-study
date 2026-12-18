@@ -217,7 +217,7 @@ function calcAllowance(st, ym, today, cfg) {
   const MIN_SEC = (ALLOWANCE.minStudyMin || 0) * 60;
   const minRuleOn = (ds = todayStr()) => MIN_SEC > 0 && !!ALLOWANCE.minStudyFrom && ds >= ALLOWANCE.minStudyFrom;
   const studySec = (d) => (d ? (d.st || 0) + (d.tm || 0) * 60 : 0);
-  const STUDY_SEL = '.ov .quiz, .ov.kw';
+  const STUDY_SEL = '.ov .quiz, .ov.kw, .ov.hs'; // .ov.hs＝ストーリー（2026-12-18）
   let lastTouch = Date.now(); let studyDirty = 0;
   ['pointerdown', 'keydown', 'input'].forEach((ev) => addEventListener(ev, () => { lastTouch = Date.now(); }, true));
   function streakBonusCheck() {
@@ -667,7 +667,7 @@ function calcAllowance(st, ym, today, cfg) {
           <div class="tx"><div class="lb">${esc(m.label)}</div><div class="mt">${esc(m.sub)} ・ ${m.pts}P${ALLOWANCE.stdMissions.includes(m.id) ? '' : ' ・ おこづかい対象外'}</div>${m.id === 'kanji' && !done ? `<button class="kw-go" data-act="quiz" data-kind="kwrite">✍️ 漢字かき取り（アプリが${KANJI_WRITE_LEN}問出す）›</button>` : ''}</div>
           <button class="shoot-btn" data-act="mission" data-id="${esc(m.id)}">${done ? '✓ IN' : 'SHOOT'}</button></div>`;
     };
-    return header() + ekFirst() + (S.timer ? timerCard() : '') + coachBox() + (ekFirstOn() ? '' : gachaCall()) + dayCard() + prepCard() + minLine() + liveHero() + `
+    return header() + ekFirst() + (S.timer ? timerCard() : '') + coachBox() + (ekFirstOn() ? '' : gachaCall()) + histCall() + dayCard() + prepCard() + minLine() + liveHero() + `
       <div class="status">
         <div class="st-streak"><span class="flame ${today ? '' : 'cold'}">🔥</span><b>${st}</b><small>日連続</small>${best > st && best >= 3 ? `<small class="st-best">ベスト${best}日</small>` : ''}</div>
         <div class="st-score"><span class="lbl">YOU</span><b class="sc">${d.pts}</b><span class="vs">VS</span><b class="sc away">${RIVAL.score}</b><span class="lbl"><i class="rv-e">${todayRival().e}</i>${esc(todayRival().name)}</span></div>
@@ -1064,6 +1064,88 @@ function calcAllowance(st, ym, today, cfg) {
       <button class="btn ghost" style="width:100%;margin-top:8px" data-ss="close">とじる</button></div>`, {
       closeOnTap: false, cls: 'solid scroll',
       onMount: (o, close) => { o.addEventListener('click', (e) => { const b = e.target.closest('[data-ss]'); if (!b) return; sfx.tap(); close(); if (b.dataset.ss === 'go') startQuiz('qa:社会'); else render(); }); },
+    });
+  }
+  // ---------- ストーリー（2026-12-18 Daisuke「ワクワク楽しく覚えやすく」「小ネタ大事」・data.js の HIST_STORIES / SUBJ_STORIES） ----------
+  // 「だれが困った → どうした → どうなった」を1話3分で。先を予想するクイズと小ネタクイズつき。
+  // 英検の今日のメニューが終わったあとのおまけ。点・チケット・おこづかいは増やさない（読んでいる時間はほかの練習と同じく勉強時間に入る）
+  const storyOn = () => typeof HIST_STORIES !== 'undefined' && HIST_STORIES.length > 0;
+  const subjStories = () => (typeof SUBJ_STORIES !== 'undefined' ? SUBJ_STORIES : []);
+  function hsState() { if (!S.hs || typeof S.hs !== 'object') S.hs = { done: {} }; if (!S.hs.done) S.hs.done = {}; return S.hs; }
+  function histNext() {
+    const d = hsState().done;
+    return HIST_STORIES.find((x) => !d[x.id]) || HIST_STORIES.slice().sort((a, b) => (d[a.id] < d[b.id] ? -1 : d[a.id] > d[b.id] ? 1 : 0))[0];
+  }
+  function histCall() {
+    if (!storyOn() || ekFirstOn()) return '';
+    const st = histNext(); const n = HIST_STORIES.indexOf(st) + 1; const d = hsState().done;
+    const got = HIST_STORIES.filter((x) => d[x.id]).length;
+    const chips = subjStories().map((x) => `<button class="hs-chip${d[x.id] ? ' done' : ''}" data-act="story" data-id="${x.id}">${x.e} ${esc(x.subj)}</button>`).join('');
+    return `<div class="hs-call"><button class="hs-main" data-act="story" data-id="${st.id}"><span class="hs-e">📜</span><span class="hs-t"><b>${day().hs ? 'もう1話！' : '今日の'}歴史ストーリー 第${n}話</b><small>${st.e} ${esc(st.title)}</small><small class="hs-sub">約3分・おまけ ・ ${got}/${HIST_STORIES.length}話クリア</small></span><span class="gc-a">›</span></button>
+      ${chips ? `<div class="hs-chips"><small>ほかの教科もお試し</small>${chips}</div>` : ''}</div>`;
+  }
+  function openStory(id) {
+    if (!storyOn()) return;
+    const st = HIST_STORIES.concat(subjStories()).find((x) => x.id === id); if (!st) return;
+    const idx = HIST_STORIES.indexOf(st); const hs = hsState();
+    const beats = [];
+    if (st.hook) beats.push({ t: 'hook', e: st.e, s: st.hook });
+    // 前の話の小ネタを、思い出しクイズで最初に（思い出すときの手がかりを育てる）
+    if (idx > 0 && hs.done[HIST_STORIES[idx - 1].id]) { const pv = HIST_STORIES[idx - 1]; const nq = pv.s.find((b) => b.neta && b.t === 'q'); if (nq) beats.push({ ...nq, recall: pv.title }); }
+    beats.push(...st.s);
+    let i = 0; let answered = false; let right = 0; let asked = 0; let finished = false;
+    const label = esc(st.subj || '歴史') + ' ・ ' + esc(st.era) + (st.yr ? ' ・ ' + esc(st.yr) : '');
+    const head = () => `<div class="hs-head"><span class="hs-era">${label}</span><div class="hs-title">${st.e} ${esc(st.title)}</div>
+      <div class="hs-dots">${beats.map((_, k) => `<i class="${k < i ? 'on' : k === i ? 'now' : ''}"></i>`).join('')}<i class="${i >= beats.length ? 'now' : ''}">🏁</i></div></div>`;
+    const nextBtn = (txt) => `<button class="btn big hs-next" data-hs="next">${txt || 'つぎへ ▶'}</button>`;
+    let opts = [];
+    const beatHtml = (b) => {
+      if (b.t === 'hook') return `<div class="hs-card hs-hook"><div class="hs-big">${b.e}</div><p>${esc(b.s)}</p></div>${nextBtn('はじめる ▶')}`;
+      if (b.t === 'say' || b.t === 'neta') return `<div class="hs-card${b.t === 'neta' ? ' hs-neta' : ''}">${b.t === 'neta' ? '<div class="hs-tag">💡 小ネタ</div>' : ''}<div class="hs-big">${b.e}</div><p>${esc(b.s)}</p></div>${nextBtn()}`;
+      const tag = b.recall ? `🔁 前の話「${esc(b.recall)}」の小ネタ、おぼえてる？` : b.neta ? '💡 小ネタクイズ' : '🤔 どうなった？ 予想してみよう';
+      return `<div class="hs-card hs-q"><div class="hs-tag">${tag}</div><p class="hs-qs">${esc(b.s)}</p>
+        <div class="hs-opts">${opts.map((o, k) => `<button class="hs-opt" data-hs="ans" data-k="${k}">${esc(o)}</button>`).join('')}</div><div class="hs-res"></div></div>`;
+    };
+    const endHtml = () => {
+      const nx = idx >= 0 ? HIST_STORIES[idx + 1] : null;
+      return `<div class="hs-card hs-end"><div class="hs-tag">🏁 ${idx >= 0 ? `第${idx + 1}話 クリア！` : 'クリア！'}　クイズ ${right}/${asked}</div>
+        <div class="hs-ft">この話の「流れ」</div>
+        <div class="hs-flow">${st.flow.map((f) => `<div class="hs-step">${esc(f)}</div>`).join('<div class="hs-arrow">↓</div>')}</div>
+        <div class="hs-keys">${st.key.map((k) => `<span>${esc(k)}</span>`).join('')}</div>
+        ${nx ? `<div class="hs-teaser">📜 次回 第${idx + 2}話：${esc(st.next || nx.title)}</div>` : ''}</div>
+        <div class="coach-mini" style="margin:8px 0">${coachFace('wink')}<span>${asked && right === asked ? 'パーフェクト！ 流れで覚えると、テストで思い出せるぞ。' : (idx >= 0 ? '名前より先に「だれが何に困ったか」を思い出すのがコツだ！' : '小ネタから思い出すと、答えがスルッと出てくるぞ。')}</span></div>
+        <button class="btn big hs-next" data-hs="close">とじる</button>`;
+    };
+    const finish = () => {
+      if (finished) return; finished = true;
+      hs.done[st.id] = todayStr();
+      const d = day(); d.hs = (d.hs || 0) + 1; save();
+      logEvent('story', st.title, ['歴史', '地理'].includes(st.subj || '歴史') ? '社会' : st.subj, 0, { id: st.id, right, asked });
+      sfx.ok(); confetti(30);
+    };
+    overlay(`<div class="tut hs-box"></div>`, {
+      closeOnTap: false, cls: 'hs solid',
+      onMount: (o, close) => {
+        const box = o.querySelector('.hs-box');
+        const draw = () => {
+          if (i >= beats.length) { finish(); box.innerHTML = head() + endHtml(); }
+          else { const b = beats[i]; answered = false; if (b.t === 'q') opts = shuffle(b.c); box.innerHTML = head() + beatHtml(b) + `<button class="btn ghost hs-quit" data-hs="close">あとで</button>`; }
+          o.scrollTop = 0;
+        };
+        o.addEventListener('click', (e) => {
+          const t = e.target.closest('[data-hs]'); if (!t) return;
+          const k = t.dataset.hs;
+          if (k === 'close') { sfx.tap(); close(); render(); return; }
+          if (k === 'next') { sfx.tap(); i++; draw(); return; }
+          if (k === 'ans' && !answered) {
+            answered = true; const b = beats[i]; const pick = opts[+t.dataset.k]; const ok = pick === b.c[0];
+            asked++; if (ok) { right++; sfx.ok(); } else { sfx.ng(); buzz(30); }
+            box.querySelectorAll('.hs-opt').forEach((x) => { const o2 = opts[+x.dataset.k]; x.disabled = true; if (o2 === b.c[0]) x.classList.add('ok'); else if (x === t) x.classList.add('ng'); });
+            box.querySelector('.hs-res').innerHTML = `<div class="hs-ok ${ok ? 'good' : 'bad'}">${ok ? '⭕ 正解！' : `❌ 正解は「${esc(b.c[0])}」`}<br>${esc(b.ok)}</div>${nextBtn()}`;
+          }
+        });
+        draw();
+      },
     });
   }
   function phaseOf(left) { return left == null ? null : ROADMAP.findIndex((p) => left <= p.from && left >= p.to); }
@@ -2633,7 +2715,7 @@ function calcAllowance(st, ym, today, cfg) {
     const m = ekMenu(); const allDone = m.m.length && m.done.length >= m.m.length;
     return `<div class="ek-today"><div class="ek-sec">今日のメニュー<span>約7分</span></div>
       ${m.m.map((s, i) => { const done = m.done.includes(i); const p = EK_PARTS[s.k]; return `<div class="ek-slot ${done ? 'done' : ''}"><span class="ek-n">${done ? '✓' : '①②③'[i]}</span><span class="ek-sn"><b>${s.k === 'scout' ? '🔎 実力チェック' : p.icon + ' ' + esc(p.name)}</b><small>${s.k === 'scout' ? `${Object.keys(EK_SCOUT).length - 1}つの形式から${ekScoutN()}問。今の力を見るよ` : `${ekSlotCount(s)} ・ ${esc(p.how)}`}</small></span></div>`; }).join('')}
-      ${allDone ? `<div class="ek-clear">🏆 今日のメニュー クリア！<button class="btn ghost" data-act="ekmore" data-kind="w">単語をもう1セット</button></div>` : `<button class="btn big" data-act="ekgo">${m.done.length ? '▶ つづきから' : '▶ START'}</button>`}</div>`;
+      ${allDone ? `<div class="ek-clear">🏆 今日のメニュー クリア！<button class="btn ghost" data-act="ekmore" data-kind="w">単語をもう1セット</button>${storyOn() ? `<button class="btn ghost" data-act="story" data-id="${histNext().id}">📜 おまけ：歴史ストーリー（約3分）</button>` : ''}</div>` : `<button class="btn big" data-act="ekgo">${m.done.length ? '▶ つづきから' : '▶ START'}</button>`}</div>`;
   }
   function viewEiken() {
     const left = ekLeft(); const i = ekPhaseIdx(); const due = ekMockDue();
@@ -3773,6 +3855,7 @@ function calcAllowance(st, ym, today, cfg) {
     else if (act === 'check') onCheck(a.dataset.id);
     else if (act === 'quiz') { sfx.tap(); startQuiz(a.dataset.kind); }
     else if (act === 'socsum') { sfx.tap(); openSocSum(); }
+    else if (act === 'story') { sfx.tap(); openStory(a.dataset.id); }
     else if (act === 'speak') { sfx.tap(); startSpeak(); }
     else if (act === 'omakase') { sfx.tap(); playKind(a.dataset.kind); }
     else if (act === 'rush') { sfx.tap(); startRush(a.dataset.mode); }

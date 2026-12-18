@@ -1058,3 +1058,51 @@ body.live-on #app, body.live-on .tabbar { pointer-events: none; }
 .ekp-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
 .ekp-i { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
 .ekp-i .inp { width: 100%; text-align: center; }
+
+/* ---------- ストーリー（歴史の流れ＋小ネタ・2026-12-18） ---------- */
+.hs-call { margin: 10px 0 4px; }
+.hs-main { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 16px; border: 1px solid #ffd36a66; background: linear-gradient(135deg, #3a2a10, #1c2238); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.hs-main .hs-e { font-size: 30px; }
+.hs-main .hs-t { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.hs-main .hs-t b { font-size: 15px; color: var(--yellow); }
+.hs-main .hs-t small { font-size: 12px; opacity: .9; }
+.hs-main .hs-sub { opacity: .7 !important; }
+.hs-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.hs-chips small { font-size: 11px; color: var(--sub); margin-right: 2px; }
+.hs-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: #0004; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.hs-chip.done::after { content: ' ✓'; color: var(--yellow); }
+.ov.hs { background: radial-gradient(circle at 50% 30%, #1b2a55, #05070d); justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
+.hs-box { text-align: left; padding-bottom: 24px; }
+.hs-head { margin-bottom: 10px; }
+.hs-era { font-size: 12px; color: var(--sub); }
+.hs-title { font-family: var(--display); font-weight: 800; font-size: 20px; margin: 2px 0 8px; }
+.hs-dots { display: flex; gap: 4px; align-items: center; }
+.hs-dots i { flex: 1; height: 6px; border-radius: 3px; background: #ffffff22; font-style: normal; font-size: 12px; line-height: 6px; text-align: center; }
+.hs-dots i.on { background: var(--yellow); }
+.hs-dots i.now { background: #ffd36a99; }
+.hs-dots i:last-child { flex: 0 0 auto; background: none; height: auto; line-height: 1; }
+.hs-card { padding: 16px; border-radius: 18px; background: #0007; border: 1px solid var(--line); margin-bottom: 12px; animation: pop .35s ease-out; }
+.hs-card p { font-size: 16px; line-height: 1.85; margin: 0; }
+.hs-big { font-size: 56px; text-align: center; line-height: 1.2; margin-bottom: 8px; }
+.hs-hook { background: linear-gradient(135deg, #2a1d3a, #11283a); }
+.hs-neta { background: linear-gradient(135deg, #3a3010, #1b2236); border-color: #ffd36a88; }
+.hs-tag { display: inline-block; font-size: 12px; font-weight: 800; color: var(--yellow); margin-bottom: 8px; }
+.hs-qs { font-weight: 700; }
+.hs-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.hs-opt { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: #ffffff12; color: inherit; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.hs-opt.ok { background: #1f8f4e; border-color: #3ddc84; }
+.hs-opt.ng { background: #8f1f2a; border-color: #ff5a6a; }
+.hs-opt:disabled { cursor: default; }
+.hs-ok { margin: 12px 0; padding: 12px; border-radius: 14px; font-size: 14px; line-height: 1.75; background: #ffffff10; }
+.hs-ok.good { border-left: 4px solid #3ddc84; }
+.hs-ok.bad { border-left: 4px solid #ff5a6a; }
+.hs-next { width: 100%; }
+.hs-quit { width: 100%; margin-top: 8px; }
+.hs-ft { font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+.hs-flow { display: flex; flex-direction: column; align-items: stretch; }
+.hs-step { padding: 9px 12px; border-radius: 12px; background: #ffffff14; font-weight: 700; font-size: 15px; }
+.hs-step:last-child { background: #ffd36a30; border: 1px solid #ffd36a88; }
+.hs-arrow { text-align: center; color: var(--yellow); font-size: 16px; line-height: 1.4; }
+.hs-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.hs-keys span { padding: 4px 10px; border-radius: 999px; background: #ffffff18; font-size: 12px; }
+.hs-teaser { margin-top: 12px; font-size: 13px; color: var(--yellow); }
