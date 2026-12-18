@@ -795,7 +795,7 @@ function calcAllowance(st, ym, today, cfg) {
     const out = ks.filter((k) => (k === 'kwrite' || k === 'swrite' ? true : !!stepInfo(k) && (k !== 'weak' || weakTotal() > 0)));
     return out.length ? out : sub === '全教科' ? ['challenge'] : subjectGames('全教科');
   }
-  function playKind(kind) { if (kind === 'ek:menu') ekStartMenu(); else if (kind === 'speak') startSpeak(); else if (kind.startsWith('rush:')) startRush(kind.slice(5)); else startQuiz(kind); }
+  function playKind(kind) { if (kind === 'ek:menu') ekStartMenu(); else if (/^ek:[rl]\d$/.test(kind)) ekStartPart(kind.slice(3)); else if (kind === 'speak') startSpeak(); else if (kind.startsWith('rush:')) startRush(kind.slice(5)); else startQuiz(kind); }
   function markPlayed(kind, ok, combo) {
     const d = day(); d.qk = d.qk || [];
     if (!d.qk.includes(kind)) d.qk.push(kind);
@@ -3753,6 +3753,11 @@ function calcAllowance(st, ym, today, cfg) {
     if (!LIVE.q.length) LIVE.q = [['kanji', '漢', '漢字よみ速攻']]; // 問題が1つも読めていない時の保険
     // 2Q 終わったら1回だけボス戦（苦手が1セット分たまっている時）
     if (LIVE.songs >= 2 && !LIVE.boss && weakTotal() >= WEAK_SET) { LIVE.boss = 1; LIVE.q.unshift(['weak', '👾', 'ボス戦（苦手つぶし）']); }
+    // 2026-12-19：英検のメニューのあとの試合が教科のゲームばかりだった → 英検以外を3Qやったら、英検の弱い形式を1Q（1試合に2回まで・長文は入れない）
+    if (LIVE.sinceEk >= 3 && LIVE.ekn < 2 && ekLeft() > 0 && S.ek.scout && !ekMenuLeft().length) {
+      const p = ekWeakest(['r1', 'r2', 'r3', 'l1', 'l2', 'l3'].filter((k) => !playedToday('ek:' + k)));
+      if (p) { LIVE.ekn++; LIVE.sinceEk = 0; LIVE.q.unshift(['ek:' + p, '🏆', '英検 ' + EK_PARTS[p].name]); }
+    }
     if (LIVE.cur && LIVE.q[0][0] === LIVE.cur[0] && LIVE.q.length > 1) LIVE.q.push(LIVE.q.shift());
     return LIVE.q[0];
   }
@@ -3762,7 +3767,7 @@ function calcAllowance(st, ym, today, cfg) {
     if (LIVE || document.querySelector('.ov')) return;
     liveUnlock();
     sfx.buzzer();
-    LIVE = { n: 0, songs: 0, fans: 0, gain: 0, q: liveSetlist(true), cur: null, pending: null, boss: 0, venueUp: null, t0: Date.now(), sec0: liveSec() };
+    LIVE = { n: 0, songs: 0, fans: 0, gain: 0, q: liveSetlist(true), cur: null, pending: null, boss: 0, sinceEk: 0, ekn: 0, venueUp: null, t0: Date.now(), sec0: liveSec() };
     liveHud(); liveNext();
   }
   function liveNext() {
@@ -3778,6 +3783,7 @@ function calcAllowance(st, ym, today, cfg) {
     const gain = 3 + (detail.ok || 0) * 2 + ((detail.maxCombo || 0) >= 5 ? 5 : 0);
     const v0 = venueIdx(S.fans || 0);
     S.fans = (S.fans || 0) + gain; LIVE.fans += gain; LIVE.songs++; LIVE.gain = gain;
+    LIVE.sinceEk = String(detail.kind || '').startsWith('ek:') ? 0 : LIVE.sinceEk + 1;
     const d = day(); d.lv = (d.lv || 0) + 1;
     if (venueIdx(S.fans) > v0) LIVE.venueUp = VENUES[venueIdx(S.fans)];
     save();

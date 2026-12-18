@@ -136,7 +136,7 @@ function calcAllowance(st, ym, today, cfg) {
   }
   function snapshot() {
     const r = RANKS[rankIdx(S.xp)];
-    return { ...S, summary: { rank: r[1], streak: streak(), cardKinds: Object.keys(S.cards).length, cardTotal: CARDS.length, krWords: krMastered(), krTotal: KR_WORDS.length, allowanceCfg: ALLOWANCE } };
+    return { ...S, summary: { rank: r[1], streak: streak(), cardKinds: Object.keys(S.cards).length, cardTotal: CARDS.length + (s2Open() ? CARDS2.length : 0), krWords: krMastered(), krTotal: KR_WORDS.length, allowanceCfg: ALLOWANCE } };
   }
   let flushTimer = null;
   let flushing = false;
@@ -730,7 +730,7 @@ function calcAllowance(st, ym, today, cfg) {
     if (t === 'rivals') return Object.keys(S.beat || {}).length;
     if (t === 'big') return Object.values(S.days).filter((d) => d.big).length;
     if (t === 'timer') return Object.values(S.days).reduce((a, d) => a + (d.tm || 0), 0);
-    if (t === 'cards') return Object.keys(S.cards).length;
+    if (t === 'cards') return own1();
     if (t === 'allgames') return gameKinds().every((k) => S.lastPlay[k]) ? 1 : 0;
     if (t === 'krwords') return krMastered();
     if (t === 'boss') return S.boss || 0;
@@ -756,6 +756,7 @@ function calcAllowance(st, ym, today, cfg) {
       if (!S.kr.clear[s.id] && p.done >= p.total) { S.kr.clear[s.id] = t; logEvent('krclear', s.name, '韓国語', 0, { id: s.id }); celebQ.push({ type: 'krclear', s }); changed = true; }
     });
     { const v = krLevel(); if (v.i > (S.kr.lv || 0)) { S.kr.lv = v.i; logEvent('krlevel', v.l[1], '韓国語', 0, { n: v.n }); celebQ.push({ type: 'krlevel', l: v.l, n: v.n }); changed = true; } }
+    if (s2Open() && !S.s2) { S.s2 = t; changed = true; celebQ.push({ type: 's2' }); logEvent('season2', 'ガチャ シリーズ2 解放', '', 0, { kinds: own1(), pulls: S.pulls }); }
     if (changed) save();
     if (celebQ.length) { clearTimeout(celebTimer); celebTimer = setTimeout(showCelebs, 700); }
   }
@@ -767,6 +768,12 @@ function calcAllowance(st, ym, today, cfg) {
       await overlay(`<div class="stamp">ちょうせん<br>クリア</div><div class="lvup-name" style="font-size:22px;margin-top:12px">📜 ${esc(x.c.text)}</div>
         <div class="coach-mini" style="max-width:340px">${coachFace('fire')}<span>${esc(pick(['すごい！ あしたの ちょうせんも たのしみに してね ✨', 'ナイス！ その 集中力、本物の スターだよ 🌟', 'やりきったね！ GO! FIGHT! WIN! 📣']))}</span></div>
         <div class="note">ちょうせん クリア ぜんぶで ${S.chal}回</div>`, { lockMs: 1000, cls: 'solid' });
+    } else if (x.type === 's2') {
+      emojiRain(['❄️', '⛄', '💖', '✨'], 26);
+      await overlay(`<div class="lvup-title rainbow" style="font-size:36px">あたらしい カード！</div><div class="lvup-rank">❄️🎁</div>
+        <div class="lvup-name" style="font-size:24px">${esc(CARDS2_NAME)}</div>
+        <div class="badge-d">ふゆの カード ${CARDS2.length}しゅが ガチャに 出てくるよ！<br>ダブり ${TRADE_COST}まいの トレードでも もらえるよ</div>
+        <div class="note" style="margin-top:10px">いままでの カードは そのまま。UR も ガチャで 出るよ 👑</div>`, { lockMs: 1200, cls: 'solid' });
     } else if (x.type === 'krlevel') {
       emojiRain(['🎤', '💖', '⭐', '🌈'], 26);
       await overlay(`<div class="lvup-title rainbow" style="font-size:40px">LEVEL UP!</div><div class="lvup-rank">${x.l[3]}</div><div class="lvup-name kr" style="font-size:44px">${esc(x.l[1])}</div>
@@ -977,7 +984,7 @@ function calcAllowance(st, ym, today, cfg) {
   }
   const extraCards = () => Object.values(S.cards).reduce((a, n) => a + Math.max(0, n - 1), 0);
   function viewGacha() {
-    const owned = Object.keys(S.cards).length;
+    const owned = own1(); const s2 = s2Open(); const o2 = own2();
     const ex = extraCards();
     const canTrade = ex >= TRADE_COST && tradable().length > 0;
     const nextMs = COLLECTION_MILESTONES.find((m) => m > owned);
@@ -991,14 +998,21 @@ function calcAllowance(st, ym, today, cfg) {
       <div class="trade">
         <div class="tr-t">🔄 トレード <span>ダブり ${ex}まい</span></div>
         <div class="tr-s">ダブり ${TRADE_COST}まいで、<b>まだ もっていない カード</b>が 1まい もらえる！</div>
-        <button class="btn" data-act="trade" ${canTrade ? '' : 'disabled style="opacity:.4"'}>${owned >= CARDS.length ? 'もう ぜんぶ もってる！' : !tradable().length ? 'のこりは UR だけ！ UR は ガチャでしか 出ないよ' : canTrade ? `ダブり ${TRADE_COST}まいで トレード` : `あと ${TRADE_COST - ex}まい ダブったら トレード できる`}</button>
+        <button class="btn" data-act="trade" ${canTrade ? '' : 'disabled style="opacity:.4"'}>${owned >= CARDS.length && (!s2 || o2 >= CARDS2.length) ? 'もう ぜんぶ もってる！' : !tradable().length ? 'のこりは UR だけ！ UR は ガチャでしか 出ないよ' : canTrade ? `ダブり ${TRADE_COST}まいで トレード` : `あと ${TRADE_COST - ex}まい ダブったら トレード できる`}</button>
       </div>
+      ${s2 ? `<div class="sec-title"><h2>❄️ ${esc(CARDS2_NAME)}</h2><span>${o2}/${CARDS2.length}${o2 >= CARDS2.length ? ' 👑' : ''}</span></div>
+      <div class="collection">${ccHtml(CARDS2)}</div>` : ''}
       <div class="sec-title"><h2>コレクション</h2><span>${owned}/${CARDS.length}${nextMs ? `（${nextMs}種で 🎟️${nextMs >= CARDS.length ? ' ＋👑' : ''}）` : ''}</span></div>
-      <div class="collection">${CARDS.slice().sort((a, b) => RARITY_ORDER.indexOf(b.r) - RARITY_ORDER.indexOf(a.r)).map((c) => {
-        const n = S.cards[c.id] || 0;
-        return `<div class="cc r-${c.r} ${n ? '' : 'locked'}"><span class="r">${c.r}</span>${n > 1 ? `<span class="cnt">×${n}</span>` : ''}<div class="e">${c.e}</div><div class="n">${n ? esc(c.name) : '？？？'}</div></div>`;
-      }).join('')}</div>`;
+      <div class="collection">${ccHtml(CARDS)}</div>`;
   }
+  const ccHtml = (list) => list.slice().sort((a, b) => RARITY_ORDER.indexOf(b.r) - RARITY_ORDER.indexOf(a.r)).map((c) => {
+    const n = S.cards[c.id] || 0;
+    return `<div class="cc r-${c.r} ${n ? '' : 'locked'}"><span class="r">${c.r}</span>${n > 1 ? `<span class="cnt">×${n}</span>` : ''}<div class="e">${c.e}</div><div class="n">${n ? esc(c.name) : '？？？'}</div></div>`;
+  }).join('');
+  const own1 = () => CARDS.filter((c) => S.cards[c.id]).length;
+  const own2 = () => CARDS2.filter((c) => S.cards[c.id]).length;
+  // シリーズ2 は、はじめの シリーズの UR いがいが そろったら 出てくる（UR は ガチャでしか 出ないので、そこで 止まらないように）
+  const s2Open = () => CARDS.every((c) => c.r === 'UR' || S.cards[c.id]);
   function viewSet() {
     return header() + `
       <div class="sec-title"><h2>プロフィール</h2><button class="btn ghost" data-tab="home">← もどる</button></div>
@@ -1133,7 +1147,7 @@ function calcAllowance(st, ym, today, cfg) {
       for (const k of hi) { acc += RARITY_RATE[k]; if (roll < acc) { rar = k; break; } }
     }
     if (['SR', 'SSR', 'UR'].includes(rar)) S.pity = 0;
-    const card = pick(CARDS.filter((c) => c.r === rar));
+    const card = pick((rar !== 'UR' && s2Open() ? CARDS2 : CARDS).filter((c) => c.r === rar));
     { const d = day(); d.gp = (d.gp || 0) + 1; } // その日にガチャを回した回数（ホームの ③ を「できた」にする）
     const dup = !!S.cards[card.id];
     S.cards[card.id] = (S.cards[card.id] || 0) + 1;
@@ -1147,10 +1161,11 @@ function calcAllowance(st, ym, today, cfg) {
   }
   // コレクションの節目（20・30種でチケット、全種そろったらコンプリート）
   function collectionCheck() {
-    const owned = Object.keys(S.cards).length;
+    const owned = own1();
     const r = { ticket: 0, complete: false, owned };
     COLLECTION_MILESTONES.forEach((m) => { const k = 'col' + m; if (owned >= m && !S.milestones[k]) { S.milestones[k] = true; S.tickets++; r.ticket++; } });
     if (owned >= CARDS.length && !S.complete) { S.complete = todayStr(); r.complete = true; logEvent('complete', 'コレクション コンプリート', '', 0, { kinds: owned, pulls: S.pulls }); }
+    if (s2Open() && own2() >= CARDS2.length && !S.complete2) { S.complete2 = todayStr(); r.complete2 = true; logEvent('complete2', CARDS2_NAME + ' コンプリート', '', 0, { kinds: own2(), pulls: S.pulls }); }
     return r;
   }
   async function collectionOv(col) {
@@ -1160,10 +1175,14 @@ function calcAllowance(st, ym, today, cfg) {
       await overlay(`<div class="lvup-title" style="font-size:46px">COMPLETE!!</div><div class="lvup-rank">👑</div>
         <div class="lvup-name">スターカード ${CARDS.length}種類 コンプリート！</div>
         <div class="reward-big">🏅 殿堂入り！${col.ticket ? `　🎟️ +${col.ticket}` : ''}${COMPLETE_REWARD ? `<br>🎁 ごほうび：${esc(COMPLETE_REWARD)}<br><small>この画面をおうちの人に見せてね</small>` : ''}</div>`, { lockMs: 1400 });
+    } else if (col.complete2) {
+      sfx.fanfare(); confetti(220);
+      await overlay(`<div class="lvup-title" style="font-size:40px">COMPLETE!!</div><div class="lvup-rank">👑❄️</div>
+        <div class="lvup-name">${esc(CARDS2_NAME)} ${CARDS2.length}しゅ コンプリート！</div>`, { lockMs: 1200 });
     } else if (col.ticket) { sfx.coin(); toast(`📚 コレクション ${col.owned}種たっせい！ 🎟️ +${col.ticket}`, 3000); }
   }
   // ダブり（2枚目以降）を TRADE_COST 枚使って、まだ持っていないカードを1枚もらう
-  const tradable = () => CARDS.filter((c) => !S.cards[c.id] && c.r !== 'UR');
+  const tradable = () => (s2Open() ? CARDS2 : CARDS).filter((c) => !S.cards[c.id] && c.r !== 'UR');
   function tradeCard() {
     if (extraCards() < TRADE_COST || !tradable().length) return null;
     let left = TRADE_COST; const used = [];
