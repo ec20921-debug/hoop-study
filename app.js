@@ -2594,7 +2594,7 @@ function calcAllowance(st, ym, today, cfg) {
         w: EK_WORD_GROUPS.flatMap((g) => g.w.map((w) => ({ part: 'w', id: 'w:' + w[0], en: w[0], ja: w[1], group: g.id, tier: g.tier }))),
         r1: tag('r1', EK_R1, (x) => ({ id: 'r1:' + ekHash(x[0]), text: x[0], choices: x[1], ja: x[2], tip: x[3] })),
         r2: tag('r2', EK_R2, (x) => ({ id: 'r2:' + ekHash(JSON.stringify(x[0])), lines: x[0], choices: x[1], ja: x[2], tip: x[3] })),
-        r3: tag('r3', EK_R3, (x) => ({ id: 'r3:' + ekHash(x[1] + x[2].join() + x[3]), ja: x[0], pre: x[1], chunks: x[2], post: x[3] })),
+        r3: tag('r3', EK_R3, (x) => ({ id: 'r3:' + ekHash(x[1] + x[2].join() + x[3]), ja: x[0], pre: x[1], chunks: x[2], post: x[3], tip: x[4] || '' })),
         // 大問4：1つの文章に2〜5問。問題ごとに記録し、出すときは文章ごとにまとめる（pid）
         r4: EK_R4.flatMap((p, pi) => { const pid = 'r4:' + ekHash(ekPassageKey(p)); return p.qs.map((x, qi) => ({ id: pid + ':' + qi, pid, passage: p, qi, qn: p.qs.length, question: x[0], choices: x[1], ja: x[2], part: 'r4', ...mock('r4', EK_R4, pi) })); }),
         l1: tag('l1', EK_L1, (x) => ({ id: 'l1:' + ekHash(x[0] + JSON.stringify(x[1])), pic: x[0], lines: x[1], choices: x[2], ja: x[3] })),
@@ -2885,6 +2885,7 @@ function calcAllowance(st, ym, today, cfg) {
     if (p === 'r3') {
       const K = ekKeys();
       q.label = ekFull3(item); q.chunks = shuffle(item.chunks); q.after = `<b>${esc(ekFull3(item))}</b><br>${esc(item.ja)}`;
+      q.tip = item.tip; q.tipAlways = true; q.tipHead = 'なぜこの順番？';
       const at = (t) => q.chunks.indexOf(t);
       q.correctOrder = item.chunks.map(at);
       q.combo = `${EK_NUM[at(item.chunks[K[0]])]} － ${EK_NUM[at(item.chunks[K[1]])]}`;
@@ -2998,7 +2999,7 @@ function calcAllowance(st, ym, today, cfg) {
       }
       save(); setCombo();
       const showAns = ['r1', 'r2', 'r4'].includes(q.part) ? `<div class="ek-m-a">正解：${esc(q.answer)}</div>` : '';
-      q$('.ek-ans').innerHTML = `<div class="ek-after">${ok ? '' : showAns}${q.after}${!ok && q.tip ? `<div class="ek-m-t">💡 ${esc(q.tip)}</div>` : ''}</div>`;
+      q$('.ek-ans').innerHTML = `<div class="ek-after">${ok ? '' : showAns}${q.after}${(!ok || q.tipAlways) && q.tip ? `<div class="ek-m-t">💡 ${q.tipHead ? `<b>${esc(q.tipHead)}</b> ` : ''}${esc(q.tip)}</div>` : ''}</div>`;
       q$('.ek-au').innerHTML = '';
       // 正解は短く見せて次へ。まちがいと、聞き取り・並べかえは読むので「つぎへ」を押すまで待つ
       const hold = !ok || ['l1', 'l2', 'l3', 'r3'].includes(q.part);
