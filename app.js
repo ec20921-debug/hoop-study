@@ -6,6 +6,7 @@ if (typeof EIKEN === 'undefined') {
 // 「勉強した日」の数え方（cfg.minStudyFrom の日から）：ゲームで問題を解いていた時間（x.st 秒）＋紙の勉強タイマー（x.tm 分）が
 // 合計 cfg.minStudyMin 分以上。それより前の日は今までどおり（1点でも入れば勉強した日）。parent.html と Apps Script にも同じものがある
 function dayCounts(x, ds, cfg) {
+  if (cfg && cfg.freeDays && cfg.freeDays.indexOf(ds) >= 0) return true; // おうちで「やった日」にした日
   if (!x) return false;
   if (!cfg || !cfg.minStudyMin || !cfg.minStudyFrom || ds < cfg.minStudyFrom) return x.pts > 0;
   return (x.st || 0) + (x.tm || 0) * 60 >= cfg.minStudyMin * 60;
@@ -3925,17 +3926,17 @@ function calcAllowance(st, ym, today, cfg) {
       <span class="mo-l">💰 ${Number(t.slice(5, 7))}月</span><b class="mo-total">${yen(a.total)}</b>${up ? `<span class="mo-up">+${yen(up)} UP!</span>` : ''}
       <span class="mo-proj">${proj != null ? `見込み 約${yen(proj)}` : `MAX ${yen(A.max)}`}</span><span class="mo-a">›</span>
       <span class="mo-bar"><i style="width:${Math.min(100, (a.base / A.max) * 100)}%" class="b1"></i><i style="width:${Math.min(100, (a.bonus / A.max) * 100)}%" class="b2"></i></span>
-      <span class="mo-rest ${a.over ? 'over' : a.restLeft <= 1 ? 'low' : ''}">${a.over ? `⚠️ お休み枠をこえた分 基本 −${yen(a.over * A.missPenalty)}` : `🛌 今月のお休み枠 のこり <b>${a.restLeft}日</b>${a.restLeft === 0 ? '（あと1日休むと −' + yen(A.missPenalty) + '）' : ''}`}</span></button>`;
+      ${!A.missPenalty ? `<span class="mo-rest">🛌 勉強できない日があっても、おこづかいは減らないよ</span>` : `<span class="mo-rest ${a.over ? 'over' : a.restLeft <= 1 ? 'low' : ''}">${a.over ? `⚠️ お休み枠をこえた分 基本 −${yen(a.over * A.missPenalty)}` : `🛌 今月のお休み枠 のこり <b>${a.restLeft}日</b>${a.restLeft === 0 ? '（あと1日休むと −' + yen(A.missPenalty) + '）' : ''}`}</span>`}</button>`;
   }
   function moneyRules() {
     const { t, a, A, wb, hint, proj } = allowanceInfo();
     return overlay(`<div class="tut"><div class="tut-e">💰</div><div class="tut-t">${Number(t.slice(5, 7))}月のおこづかい ${yen(a.total)}</div><div class="tut-b">
       ${proj != null ? `📈 このペースなら月末 約 <b>${yen(proj)}</b><br>` : ''}
-      基本 <b>${yen(a.base)}</b>（${a.over ? `お休みしすぎ −${yen(a.over * A.missPenalty)}` : `お休み枠 あと${a.restLeft}日`}）<br>
+      基本 <b>${yen(a.base)}</b>${!A.missPenalty ? '' : `（${a.over ? `お休みしすぎ −${yen(a.over * A.missPenalty)}` : `お休み枠 あと${a.restLeft}日`}）`}<br>
       がんばりボーナス <b>+${yen(a.bonus)}</b>（BIG ${a.bigs}日・MVP ${a.mvp}週・上級全問 ${a.perfect}回・ランク ${a.ranks}）<br>
       ${hint}<br>今週の BIG WIN ${wb}/${A.mvpDays}日 ${wb >= A.mvpDays ? '→ 週間MVP達成！🏅' : `（${A.mvpDays}日で週間MVP +${yen(A.mvp)}）`}<br><br>
       <b>ルール</b><br>
-      <b>基本 ${yen(A.base)}</b><br>1か月に <b>${A.restDays}日</b> までは、勉強しない日があっても大丈夫（大会・体調が悪い日用のお休み枠）。<br>それをこえて勉強しなかった日は、<b>1日 −${yen(A.missPenalty)}</b>。${A.minStudyMin ? `<br>「勉強した日」＝ゲームで問題を解いた時間＋紙の勉強タイマーが、合計 <b>${A.minStudyMin}分以上</b>の日（${Number(A.minStudyFrom.slice(5, 7))}月${Number(A.minStudyFrom.slice(8))}日から）。` : ''}<br><br>
+      <b>基本 ${yen(A.base)}</b><br>${!A.missPenalty ? '勉強できない日があっても、基本は減らないよ。' : `1か月に <b>${A.restDays}日</b> までは、勉強しない日があっても大丈夫（大会・体調が悪い日用のお休み枠）。<br>それをこえて勉強しなかった日は、<b>1日 −${yen(A.missPenalty)}</b>。`}${A.minStudyMin ? `<br>「勉強した日」＝ゲームで問題を解いた時間＋紙の勉強タイマーが、合計 <b>${A.minStudyMin}分以上</b>の日（${Number(A.minStudyFrom.slice(5, 7))}月${Number(A.minStudyFrom.slice(8))}日から）。` : ''}<br><br>
       <b>がんばりボーナス 最大 +${yen(A.bonusMax)}</b><br>🔥 BIG WIN（基本ミッションを1日${A.bigWinMissions}本以上）：+${yen(A.bigWin)}<br>🏅 週間MVP（月〜日でBIG WIN ${A.mvpDays}日以上。月〜金だけでも届く！）：+${yen(A.mvp)}<br>👑 チャレンジ（上級ゲーム）全問正解：+${yen(A.perfect)}（1日${A.perfectPerDay}回まで）<br>⭐ スタメン以上にランクアップ：+${yen(A.rankUp)}<br><br>
       ※ ゲームの点数や、自分で追加したミッションはおこづかいには数えないよ。紙での勉強が勝負！<br><br>
       合計は <b>最大 ${yen(A.max)}</b>。毎日BIG WIN＋毎日チャレンジ全問正解の、完ぺきな月だけ届く金額！<br>月末にしめて、次の月のはじめにもらえるよ。</div></div>`, { lockMs: 400 });
@@ -3995,7 +3996,7 @@ function calcAllowance(st, ym, today, cfg) {
     const slides = [
       { e: '🏀', t: '毎日5分、シュートを打とう', b: 'ミッションをタップするとシュートが決まる！<br>1日 <b>5分以上</b>（ゲームで問題を解いた時間＋紙の勉強タイマー）で <b>🔥連続記録</b> がのびるよ。<br>部活で疲れた日も「5分だけ」でOK。<br><br>「サボり虫（6点）」に勝つと <b>WIN</b> → ガチャチケット🎟️' },
       { e: '⭐', t: 'ポイントでランクアップ', b: `スタートは <b>🪑 ベンチ見習い</b>。<br>ポイントがたまると<br><span class="tl-ladder">🪑 → 6️⃣ → 🏀 スタメン → ⭐ エース → ©️ キャプテン → 🏅 → 🥉 → 🥈 → 🥇 → 🇯🇵 日本代表 → ✈️ → 🌎 → 👑 レジェンド</span><br>全${RANKS.length}ランク！ 最初の1か月はどんどん上がるよ。<br>上のランクのマークをタップすると<b>ランク表</b>が見られる。` },
-      { e: '💰', t: 'おこづかいと連動！', b: `毎月のおこづかいは <b>基本${ALLOWANCE.base.toLocaleString()}円</b>。<br>勉強が5分に届かない日が月${ALLOWANCE.restDays}日をこえると 1日 −${ALLOWANCE.missPenalty}円。<br><br>がんばるとボーナス！<br>🔥 BIG WIN（基本ミッション${ALLOWANCE.bigWinMissions}本）+${ALLOWANCE.bigWin}円<br>🏅 週間MVP（BIG WIN 週${ALLOWANCE.mvpDays}日）+${ALLOWANCE.mvp}円<br>👑 チャレンジ全問正解 +${ALLOWANCE.perfect}円 ／ ⭐ スタメン以上にランクUP +${ALLOWANCE.rankUp}円<br><br>合計 <b>最大${ALLOWANCE.max.toLocaleString()}円</b>。完ぺきな月だけ届く本気の金額！` },
+      { e: '💰', t: 'おこづかいと連動！', b: `毎月のおこづかいは <b>基本${ALLOWANCE.base.toLocaleString()}円</b>。<br>${ALLOWANCE.missPenalty ? `勉強が5分に届かない日が月${ALLOWANCE.restDays}日をこえると 1日 −${ALLOWANCE.missPenalty}円。` : '勉強できない日があっても、基本は減らないよ。'}<br><br>がんばるとボーナス！<br>🔥 BIG WIN（基本ミッション${ALLOWANCE.bigWinMissions}本）+${ALLOWANCE.bigWin}円<br>🏅 週間MVP（BIG WIN 週${ALLOWANCE.mvpDays}日）+${ALLOWANCE.mvp}円<br>👑 チャレンジ全問正解 +${ALLOWANCE.perfect}円 ／ ⭐ スタメン以上にランクUP +${ALLOWANCE.rankUp}円<br><br>合計 <b>最大${ALLOWANCE.max.toLocaleString()}円</b>。完ぺきな月だけ届く本気の金額！` },
       { e: '💬', t: '声とガチャ', b: 'わからないこと・苦手なところ・「アプリこうしてほしい」は <b>💬声</b> へ。マイクで話すだけで送れるよ。<br>おうちの人から返事やエールが届く📣<br><br>チケットで <b>🎰ガチャ</b>。バスケ技カード34種類を集めよう！' },
     ];
     for (let k = 0; k < slides.length; k++) {
