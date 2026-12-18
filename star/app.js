@@ -1450,10 +1450,22 @@ function calcAllowance(st, ym, today, cfg) {
     if (kind === 'qa:都道府県') return '社会';
     return kind === 'kanji' ? '国語' : kind === 'weak' || kind === 'challenge' ? '全教科' : kind.startsWith('qa:') ? (SUBJECTS.includes(kind.slice(3)) ? kind.slice(3) : '全教科') : '英語';
   }
+  // 2026-12-18 Daisuke「HOW を大文字で書いて×になった。どっちでもいけるように。細かいことも大事」
+  // 答えが変わらないちがい（大文字・小文字、全角・半角、空白の多さ・前後の空白、最後の「.」「?」）は正解にして、ふつうの書き方をひとこと見せる
+  const softW = (s) => String(s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/　/g, ' ');
+  const softNorm = (s) => softW(s).replace(/[’‘`]/g, "'").trim().replace(/\s+/g, ' ').replace(/\s+([?.!,])/g, '$1').replace(/[.?!。？！]+$/, '').trim().toLowerCase();
+  function softNote(ans, val) {
+    const a = String(ans);
+    // 大文字・小文字はそのままで、ちがうのが「!」「.」「?」や空白だけの時
+    if (val != null && softW(val).trim().replace(/\s+/g, ' ').replace(/[.?!。？！]+$/, '') === a.replace(/[.?!]+$/, '')) return `正解！（ふつうは「${a}」と書くよ）`;
+    if (/^[a-z][a-z' -]*[.?]?$/.test(a)) return `正解！（ふつうは小文字で ${a} と書くよ）`;
+    if (/^[A-Z]/.test(a) && /[a-z]/.test(a) && / /.test(a)) return `正解！（文の最初は大文字で「${a}」と書くよ）`;
+    return `正解！（ふつうは「${a}」と書くよ）`;
+  }
   function judgeText(q, val) {
     const v = val.trim().replace(/\s+/g, ' ');
     if (v === q.answer) return 'ok';
-    if (v.toLowerCase() === q.answer.toLowerCase()) return 'case';
+    if (softNorm(v) === softNorm(q.answer)) return 'soft';
     return 'ng';
   }
   // words を わたすと、その ことばだけで クイズにする（かんこくごの「きょうの レッスン」）
@@ -1532,7 +1544,8 @@ function calcAllowance(st, ym, today, cfg) {
       st.answered++;
       clearInterval(st.timer);
       const q = qs[st.i];
-      const res = val == null ? 'time' : q.choices ? (val === q.answer ? 'ok' : 'ng') : judgeText(q, val);
+      let res = val == null ? 'time' : q.choices ? (val === q.answer ? 'ok' : 'ng') : judgeText(q, val);
+      const soft = res === 'soft'; if (soft) res = 'ok';
       const j = q$('.judge');
       const wk = S.weak[q.type];
       if (q.type === 'calc' && q.lv && !q.retry) calcHit(res === 'ok');
@@ -1550,6 +1563,7 @@ function calcAllowance(st, ym, today, cfg) {
         // かんこくご：答えが ばれるので 先に読まなかった問題は、正解のあとに 読む
         if (q.lang === 'ko' && q.noAuto) sayQ(q);
         if (q.type === 'kr') krHit(q.key, true);
+        if (soft) q$('.answer').innerHTML += `<div class="rule">✅ ${esc(softNote(q.answer, val))}</div>`;
       } else {
         st.combo = 0;
         wk[q.key] = (wk[q.key] || 0) + 1;
@@ -1558,7 +1572,7 @@ function calcAllowance(st, ym, today, cfg) {
         if (!q.retry) st.miss.push(q);
         // リベンジ：5もんの ゲームでは、まちがえた 問題を さいごに もう1回 出す（答えを 見た あとなので できる → 苦手も その場で きえる）
         if (short && !q.retry && (st.retries = (st.retries || 0) + 1) <= 2) qs.push({ ...q, retry: true, prompt: '🔁 リベンジ！ ' + q.prompt, choices: q.choices ? shuffle(q.choices) : q.choices });
-        j.textContent = res === 'time' ? '⏰ ショットクロック！' : res === 'case' ? 'おしい！ 大文字に注意' : 'MISS…'; j.className = 'judge ng';
+        j.textContent = res === 'time' ? '⏰ じかんぎれ！' : 'MISS…'; j.className = 'judge ng';
         const tip = ruleTip(q);
         q$('.answer').innerHTML = `正解：${esc(q.answer)}${listenLine(q)}${tip ? `<div class="rule">💡 ${esc(tip)}</div>` : ''}`;
         res === 'time' ? sfx.buzzer() : sfx.ng();
@@ -2032,11 +2046,14 @@ function calcAllowance(st, ym, today, cfg) {
     return out.length ? out : shuffle(KR_WORDS).slice(0, SHORT_LEN);
   }
   // ---------- クイズの 問題（おぼえるほど むずかしくなる：カタカナつきで 意味 → 聞いて 意味・読み方 → 日本語から ハングル） ----------
+  // 同じ意味で、どちらを選んでも正解になってしまう組。いっしょに選択肢に出さない
+  const KR_SAME = [['맛있다', '맛있어요!'], ['감사합니다', '고마워요'], ['미안합니다', '죄송합니다'], ['안녕히 가세요', '잘 가세요'], ['사랑해요', '좋아해요']];
+  const krClash = (a, b) => KR_SAME.some((p) => p.includes(a) && p.includes(b));
   function mkKr(w) {
     const n = krN(w);
     let mode = w.st === 'abc' ? 'read' : n <= 0 ? 'see' : pick(n === 1 ? ['hear', 'read', 'see'] : ['ja2ko', 'hear', 'read']);
     if (mode === 'hear' && krNoVoice()) mode = 'read';
-    const same = krWordsOf(w.st).filter((x) => x.key !== w.key);
+    const same = krWordsOf(w.st).filter((x) => x.key !== w.key && !krClash(x.ko, w.ko));
     const pool = same.length >= 3 ? same : KR_WORDS.filter((x) => x.key !== w.key);
     const big = `<div class="kr kr-q${krSizeCls(w.ko)}">${esc(w.ko)}</div>`;
     const mini = '<button class="kr-mini" data-listen="1" aria-label="聞く">🔊</button>';
@@ -2312,7 +2329,7 @@ function calcAllowance(st, ym, today, cfg) {
   function rushItem(mode, pool) {
     if (mode === 'kr') {
       const w = rushPick(pool, 'kr', (x) => x.key);
-      const others = shuffle(pool.filter((x) => x.st === w.st && x.ja !== w.ja));
+      const others = shuffle(pool.filter((x) => x.st === w.st && x.ja !== w.ja && !krClash(x.ko, w.ko)));
       const other = (others[0] || pick(KR_WORDS.filter((x) => x.ja && x.ja !== w.ja))).ja;
       return { type: 'kr', key: w.key, w, lang: 'ko', say: w.ko, answer: w.ja, other, main: `<b class="kr${krSizeCls(w.ko)}">${esc(w.ko)}</b>${krN(w) === 0 && w.kana !== w.ja ? `<span>${esc(w.kana)}</span>` : ''}`, missHtml: `<span class="kr">${esc(w.ko)}</span>（${esc(w.kana)}）→ ${esc(w.ja)}` };
     }

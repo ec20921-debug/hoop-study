@@ -985,7 +985,7 @@ const EK_R1 = [
   ['I\'m afraid (   ) big dogs.', ['of', 'at', 'with', 'in'], 'わたしは大きなイヌがこわいです。', 'be afraid of 〜「〜がこわい」'],
   ['A: Hello. This is Yumi. Can I speak (   ) Mr. Kato, please? B: Sorry, he\'s out now.', ['to', 'at', 'in', 'on'], 'A：もしもし、ユミです。加藤さんとお話しできますか。 B：すみません、今出かけています。', 'speak to 〜「〜と話す」（電話でよく使う）'],
   ['Would you like a (   ) of tea?', ['cup', 'piece', 'sheet', 'pair'], '紅茶を1杯いかがですか。', 'a cup of 〜「カップ1杯の〜」'],
-  ['I stayed (   ) home all day because it was raining.', ['at', 'in', 'on', 'to'], '雨がふっていたので、わたしは1日中家にいました。', 'stay at home「家にいる」'],
+  ['I stayed (   ) home all day because it was raining.', ['at', 'in', 'on', 'to'], '雨がふっていたので、わたしは1日中家にいました。', 'stay at home「家にいる」。at をつけない stay home も同じ意味'],
   ['At (   ), we got to the top of the mountain. It took five hours.', ['last', 'first', 'home', 'school'], 'ついに、わたしたちは山の頂上に着きました。5時間かかりました。', 'at last「ついに・とうとう」'],
   ['A: Hurry (   ), Ken! The movie starts in five minutes. B: OK, I\'m coming.', ['up', 'at', 'of', 'for'], 'A：ケン、急いで！映画はあと5分で始まるよ。 B：わかった、今行くよ。', 'hurry up「急ぐ」'],
   ['This shop is open (   ) Monday to Saturday.', ['from', 'at', 'in', 'for'], 'この店は月曜日から土曜日まで開いています。', 'from A to B「AからBまで」'],

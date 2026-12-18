@@ -1540,7 +1540,7 @@ function calcAllowance(st, ym, today, cfg) {
   const rNz = (a, b) => { let v = 0; while (!v) v = rInt(a, b); return v; };
   const eqP = (a) => `y＝${a === 1 ? '' : a === -1 ? '−' : mNum(a)}x`;
   const eqI = (a) => `y＝${a < 0 ? '−' : ''}${Math.abs(a)}/x`;
-  const eqF = (n, d) => (d === 1 ? eqP(n) : `y＝${n < 0 ? '−' : ''}(${Math.abs(n)}/${d})x`);
+  const eqF = (n, d) => { const g = (a, b) => (b ? g(b, a % b) : a); const k = g(Math.abs(n), d) || 1; n /= k; d /= k; return d === 1 ? eqP(n) : `y＝${n < 0 ? '−' : ''}(${Math.abs(n)}/${d})x`; }; // 約分してから書く（(2/2)x などを出さない）
   const mPt = (x, y) => `(${mNum(x)}, ${mNum(y)})`;
   function mathGraph(kind, a, d = 1) {
     const R = 6; const U = 16; const W = R * 2 * U; const X = (x) => (x + R) * U; const Y = (y) => (R - y) * U;
@@ -1784,10 +1784,22 @@ function calcAllowance(st, ym, today, cfg) {
   function quizSubject(kind) {
     return kind === 'kanji' ? '国語' : kind === 'weak' || kind === 'challenge' ? '全教科' : kind.startsWith('qa:') ? (SUBJECTS.includes(kind.slice(3)) ? kind.slice(3) : '全教科') : '英語';
   }
+  // 2026-12-18 Daisuke「HOW を大文字で書いて×になった。どっちでもいけるように。細かいことも大事」
+  // 答えが変わらないちがい（大文字・小文字、全角・半角、空白の多さ・前後の空白、最後の「.」「?」）は正解にして、ふつうの書き方をひとこと見せる
+  const softW = (s) => String(s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/　/g, ' ');
+  const softNorm = (s) => softW(s).replace(/[’‘`]/g, "'").trim().replace(/\s+/g, ' ').replace(/\s+([?.!,])/g, '$1').replace(/[.?!。？！]+$/, '').trim().toLowerCase();
+  function softNote(ans, val) {
+    const a = String(ans);
+    // 大文字・小文字はそのままで、ちがうのが「!」「.」「?」や空白だけの時
+    if (val != null && softW(val).trim().replace(/\s+/g, ' ').replace(/[.?!。？！]+$/, '') === a.replace(/[.?!]+$/, '')) return `正解！（ふつうは「${a}」と書くよ）`;
+    if (/^[a-z][a-z' -]*[.?]?$/.test(a)) return `正解！（ふつうは小文字で ${a} と書くよ）`;
+    if (/^[A-Z]/.test(a) && /[a-z]/.test(a) && / /.test(a)) return `正解！（文の最初は大文字で「${a}」と書くよ）`;
+    return `正解！（ふつうは「${a}」と書くよ）`;
+  }
   function judgeText(q, val) {
     const v = val.trim().replace(/\s+/g, ' ');
     if (v === q.answer) return 'ok';
-    if (v.toLowerCase() === q.answer.toLowerCase()) return 'case';
+    if (softNorm(v) === softNorm(q.answer)) return 'soft';
     return 'ng';
   }
   // ルールカードを出すゲーム：苦手つぶし（文法の問題が入っている時）と、まだ8問以上取れていない複数形・動詞の形
@@ -1890,7 +1902,8 @@ function calcAllowance(st, ym, today, cfg) {
       st.answered++;
       clearInterval(st.timer);
       const q = qs[st.i];
-      const res = val == null ? 'time' : q.choices ? (val === q.answer ? 'ok' : 'ng') : judgeText(q, val);
+      let res = val == null ? 'time' : q.choices ? (val === q.answer ? 'ok' : 'ng') : judgeText(q, val);
+      const soft = res === 'soft'; if (soft) res = 'ok';
       // 次の問題へ進む予約を先に入れる（このあとの演出や記録で何か起きても、画面が固まらないように）
       const wait = res === 'ok' ? (q.say ? 1800 : whyOf(q) ? 2000 : 550) : q.say ? 4200 : whyOf(q) ? 4500 : ruleTip(q) ? 3200 : 1500; // テンポよく次へ（「なぜ？」は読める長さ）
       setTimeout(() => { if (st.ended) return; st.i++; if (st.i >= qs.length) finish(false); else if (setOf && st.i % setOf === 0) setBreak(); else show(); }, wait);
@@ -1911,13 +1924,14 @@ function calcAllowance(st, ym, today, cfg) {
         if (q.say) q$('.answer').innerHTML = listenLine(q);
         // 社会は正解でも「なぜ？」を見せる（理由とセットで覚える）
         else if (whyOf(q)) q$('.answer').innerHTML = `<div class="rule why">📖 ${esc(whyOf(q))}</div>`;
+        if (soft) q$('.answer').innerHTML += `<div class="rule">✅ ${esc(softNote(q.answer, val))}</div>`;
       } else {
         st.combo = 0;
         // 自動で作る数学の問題（q.gen）は毎回数字が変わるので、苦手には入れない（wk が無い）
         if (wk) { wk[q.key] = (wk[q.key] || 0) + 1; srsMiss(q.type, q.key); }
         if (wk && q.type === 'calc') { const ks = Object.keys(wk); if (ks.length > 30) delete wk[ks[0]]; }
         st.miss.push(q);
-        j.textContent = res === 'time' ? '⏰ ショットクロック！' : res === 'case' ? 'おしい！ 大文字に注意' : 'MISS…'; j.className = 'judge ng';
+        j.textContent = res === 'time' ? '⏰ ショットクロック！' : 'MISS…'; j.className = 'judge ng';
         const tip = ruleTip(q); const why = whyOf(q);
         q$('.answer').innerHTML = `正解：${esc(q.answer)}${listenLine(q)}${tip ? `<div class="rule">💡 ${esc(tip)}</div>` : ''}${why ? `<div class="rule why">📖 なぜ？ ${esc(why)}</div>` : ''}`;
         res === 'time' ? sfx.buzzer() : sfx.ng();
@@ -2129,12 +2143,14 @@ function calcAllowance(st, ym, today, cfg) {
   const HAS_KANJI = /[一-龠々]/;
   // 答えの読み（ひらがなで書いた時に △ にするため）。用語かき取り・テスト形式の問題・QA_WORDS の印から引く
   const yomiOf = (ans) => { const w = typeof SOC_WRITE !== 'undefined' && SOC_WRITE.find((x) => x[0] === ans); if (w) return w[1]; const q = XQ.find((x) => x.a === ans && x.y); if (q) return q.y; const f = QA_WORDS.find((x) => x[2] === ans && x[3] && x[3].y); return f ? f[3].y : ''; };
-  const exFromQ = (x) => ({ ...x, wt: 'exam', key: x.id, stat: x.s });
-  const exFromSoc = (w) => ({ wt: 'swrite', key: w[0], s: '社会', stat: '社会', k: 1, html: kwLine(w), a: w[0], y: w[1] });
+  // 別の正しい書き方（data.js の ALT_ANSWERS）を答えの文字で引く
+  const altOf = (a, own) => { const extra = (typeof ALT_ANSWERS !== 'undefined' && ALT_ANSWERS[a]) || []; return [...(own || []), ...extra.filter((x) => !(own || []).includes(x))]; };
+  const exFromQ = (x) => ({ ...x, alt: altOf(x.a, x.alt), wt: 'exam', key: x.id, stat: x.s });
+  const exFromSoc = (w) => ({ wt: 'swrite', key: w[0], s: '社会', stat: '社会', k: 1, html: kwLine(w), a: w[0], alt: altOf(w[0]), y: w[1], why: (typeof QA_WHY !== 'undefined' && QA_WHY['社会'] && QA_WHY['社会'][w[0]]) || '' });
   function exFromQa(x, opt) {
     const o = opt && typeof opt === 'object' ? opt : {};
     const self = x.s === '数学' || x.a.length > 14 || /[＝=／\/]/.test(x.a);
-    return { wt: 'qa', key: x.q, s: x.s, stat: x.s, q: x.q, a: x.a, self: self ? 1 : 0, k: !self && HAS_KANJI.test(x.a) ? 1 : 0, en: /^[A-Za-z0-9 .,'?!-]+$/.test(x.a) ? 1 : 0, y: o.y || yomiOf(x.a), why: (typeof QA_WHY !== 'undefined' && QA_WHY[x.s] && QA_WHY[x.s][x.a]) || '' };
+    return { wt: 'qa', key: x.q, s: x.s, stat: x.s, q: x.q, a: x.a, self: self ? 1 : 0, k: !self && HAS_KANJI.test(x.a) ? 1 : 0, en: /^[A-Za-z0-9 .,'?!-]+$/.test(x.a) ? 1 : 0, alt: altOf(x.a, o.alt), y: o.y || yomiOf(x.a), why: (typeof QA_WHY !== 'undefined' && QA_WHY[x.s] && QA_WHY[x.s][x.a]) || '' };
   }
   // その教科の「書いて答える」問題：EXAM_Q ＋ QA_WORDS で w の印をつけた問題 ＋（社会は）用語かき取りの言葉
   function examPool(sub) {
@@ -2159,7 +2175,7 @@ function calcAllowance(st, ym, today, cfg) {
     const kw = KANJI_WRITE.concat(typeof KANJI_WRITE_TEST !== 'undefined' ? KANJI_WRITE_TEST.list.filter((w) => !KANJI_WRITE.some((v) => v[0] === w[0])) : []);
     kw.forEach((w) => add('kwrite', w[0], () => ({ s: '国語', self: 1, html: `紙に漢字で書こう：${kwLine(w)}`, a: w[0] })));
     XQ.forEach((x) => add('exam', x.id, () => exFromQ(x)));
-    return out.map((it) => ({ ...it, stat: it.stat || it.s }));
+    return out.map((it) => ({ ...it, alt: altOf(it.a, it.alt), stat: it.stat || it.s }));
   }
   // 今日出す苦手（出す日が来たもの）。最近まちがえたものから。1日 WK_DAY_MAX 問まで
   function dueItems() {
@@ -2176,21 +2192,25 @@ function calcAllowance(st, ym, today, cfg) {
 
   // ---- 答え合わせ ----
   const z2h = (s) => String(s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/　/g, ' ').replace(/[〜∼]/g, '~').replace(/−/g, '-');
-  const normJa = (s) => z2h(s).replace(/[\s、,・。.「」]/g, '').toLowerCase();
+  const normJa = (s) => z2h(s).replace(/[\s、,・。.「」]/g, '').replace(/ヶ/g, 'ケ').replace(/ヵ/g, 'カ').replace(/[-‐―ｰ]/g, 'ー').toLowerCase();
   const hira = (s) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
   const normEn = (s) => z2h(s).replace(/[’‘`]/g, "'").trim().replace(/\s+/g, ' ').replace(/\s+([?.!,])/g, '$1');
   const looseEn = (s) => normEn(s).toLowerCase().replace(/[?.!,']/g, '').replace(/\s+/g, ' ').trim();
   // 返り値 { r: 'ok' | 'tri' | 'ng', note }。tri＝△（読みは合っている・大文字や ? がちがう）
   function judgeEx(it, val) {
     const ans = [it.a, ...(it.alt || [])];
+    const viaAlt = (hit) => (hit && hit !== it.a ? `正解！（「${it.a}」とも書くよ）` : '');
     if (it.en) {
       const v = normEn(val);
-      if (ans.some((a) => normEn(a) === v)) return { r: 'ok' };
+      const hit = ans.find((a) => normEn(a) === v);
+      if (hit) return { r: 'ok', note: viaAlt(hit) || undefined };
+      const sa = ans.find((a) => softNorm(a) === softNorm(val)); if (sa) return { r: 'ok', note: softNote(sa, val) };
       if (ans.some((a) => looseEn(a) === looseEn(val))) return { r: 'tri', note: 'おしい！ 大文字・ピリオド・「?」・「’」をもう一度見よう' };
       return { r: 'ng' };
     }
     const v = normJa(val);
-    if (ans.some((a) => normJa(a) === v)) return { r: 'ok' };
+    const hitJa = ans.find((a) => normJa(a) === v);
+    if (hitJa) return { r: 'ok', note: viaAlt(hitJa) || undefined };
     const hv = hira(v);
     if ((it.y && hv === hira(normJa(it.y))) || ans.some((a) => hira(normJa(a)) === hv)) return { r: 'tri', note: HAS_KANJI.test(it.a) ? '読みは合ってる！ テストでは漢字で書こう' : /[ァ-ヶ]/.test(it.a) ? 'おしい！ カタカナで書こう' : 'おしい！ ひらがなで書こう' };
     return { r: 'ng', note: HAS_KANJI.test(it.a) && !HAS_KANJI.test(v) ? 'テストでは漢字で書けると点になるよ' : '' };
@@ -2389,7 +2409,7 @@ function calcAllowance(st, ym, today, cfg) {
         const cloze = x.en.split(' ').map((w) => { if (!hit && w.replace(/[?.,!]/g, '') === x.b) { hit = true; return '<b class="kw-y">（　　）</b>' + esc(w.slice(x.b.length)); } return esc(w); }).join(' ');
         return { s: '英語', en: 1, tag: '英作文 ② 1語を書く', html: `${esc(x.ja)}<div class="ex-en">${cloze}</div>`, a: x.b, full2: x.en, after };
       }
-      return { s: '英語', en: 1, stat: '英語', tag: '英作文 ③ 全文を書く', q: `英語で書こう：「${x.ja}」`, a: x.en, after };
+      return { s: '英語', en: 1, stat: '英語', tag: '英作文 ③ 全文を書く', q: `英語で書こう：「${x.ja}」`, a: x.en, alt: altOf(x.en, x.alt), after };
     });
     runExam('build:英語', quizName('build:英語'), '英語', items, { coach: 'Does のあとは原形。疑問詞は文の最初。形で覚えよう' });
   }
