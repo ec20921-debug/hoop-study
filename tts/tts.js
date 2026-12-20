@@ -40,7 +40,7 @@
   // AIの声をつくる（鳴らさない）
   function make(text, opt) {
     opt = opt || {};
-    return call({ type: 'speak', text: String(text || ''), voice: opt.voice, speed: opt.speed || 1 }).then((r) => { ready = true; return r; });
+    return call({ type: 'speak', text: String(text || ''), voice: opt.voice || 'yamato', speed: opt.speed || 1 }).then((r) => { ready = true; return r; });
   }
   function play(r) {
     const buf = ctx.createBuffer(1, r.audio.length, r.sampleRate);

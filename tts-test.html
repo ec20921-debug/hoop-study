@@ -40,7 +40,7 @@ label{font-size:14px;color:var(--sub)}
   <div class="bar"><i id="bar"></i></div>
   <div class="msg" id="prepMsg">まだ準備していません。Wi-Fi のときがおすすめです。</div>
   <div class="row">
-    <label>声 <select id="voice"><option value="mio">mio</option><option value="yamato">yamato</option></select></label>
+    <label>声 <select id="voice"><option value="yamato" selected>yamato</option><option value="mio">mio</option></select></label>
     <label>はやさ <select id="speed"><option value="0.85">ゆっくり</option><option value="1" selected>ふつう</option><option value="1.15">はやめ</option></select></label>
   </div>
 </div>
@@ -67,8 +67,8 @@ label{font-size:14px;color:var(--sub)}
   <div class="msg" id="log">ここに、声をつくるのにかかった時間が出ます。</div>
 </div>
 
-<script src="data.js?v=48"></script>
-<script src="tts/tts.js?v=48"></script>
+<script src="data.js?v=49"></script>
+<script src="tts/tts.js?v=49"></script>
 <script>
 {
   const $ = (id) => document.getElementById(id);
@@ -106,7 +106,7 @@ label{font-size:14px;color:var(--sub)}
       const r = await HoopTTS.prepare();
       $('bar').style.width = '100%';
       $('prepMsg').textContent = `準備できました（${((performance.now() - t0) / 1000).toFixed(1)}秒）。声: ${r.voices.join(' / ')}　しくみ: ${r.build}\n2回目からは通信なしですぐ使えます。`;
-      if (r.voices && r.voices.length) $('voice').innerHTML = r.voices.map((v) => `<option>${esc(v)}</option>`).join('');
+      if (r.voices && r.voices.length) $('voice').innerHTML = r.voices.map((v) => `<option${v === 'yamato' ? ' selected' : ''}>${esc(v)}</option>`).join('');
     } catch (e) {
       $('prep').disabled = false; $('prepMsg').textContent = '準備できませんでした：' + e.message;
     }

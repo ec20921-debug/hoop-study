@@ -1144,7 +1144,7 @@ function calcAllowance(st, ym, today, cfg) {
           if (k === 'say') {
             const b = beats[i]; if (!b || typeof HoopTTS === 'undefined') return;
             t.disabled = true; t.textContent = '🔊 じゅんび中…';
-            HoopTTS.sayJa(b.s, { voice: 'mio' }).catch(() => 'none').then((by) => { t.textContent = by === 'none' ? '🔇 読めなかった' : '🔊 もう一回'; t.disabled = false; });
+            HoopTTS.sayJa(b.s, { voice: 'yamato' }).catch(() => 'none').then((by) => { t.textContent = by === 'none' ? '🔇 読めなかった' : '🔊 もう一回'; t.disabled = false; });
             return;
           }
           if (typeof HoopTTS !== 'undefined' && (k === 'close' || k === 'next')) HoopTTS.stopAll();

@@ -1672,7 +1672,7 @@ function calcAllowance(st, ym, today, cfg) {
       });
     }
     el.addEventListener('click', (e) => {
-      const sj = e.target.closest('[data-q="sayja"]'); if (sj) { const tx = q$('.qmain').textContent; sj.disabled = true; HoopTTS.sayJa(tx, { voice: 'mio' }).catch(() => 'none').then(() => { sj.disabled = false; }); return; }
+      const sj = e.target.closest('[data-q="sayja"]'); if (sj) { const tx = q$('.qmain').textContent; sj.disabled = true; HoopTTS.sayJa(tx, { voice: 'yamato' }).catch(() => 'none').then(() => { sj.disabled = false; }); return; }
       const lb = e.target.closest('[data-listen]'); if (lb) { const q = qs[st.i]; if (q && q.say) sayQ(q, lb.dataset.listen === 'slow'); return; }
       const c = e.target.closest('.choice'); if (c && !st.locked) { answer(c.dataset.c, c); return; }
       // まちがえた あとの 待ち時間は、画面を タップすると すぐ 次へ
