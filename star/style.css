@@ -1090,3 +1090,7 @@ body.live-on #app, body.live-on .tabbar { pointer-events: none; }
 .more-box { margin-top: 12px; }
 .more-box summary { cursor: pointer; padding: 8px 4px; opacity: .8; }
 .more-box summary small { margin-left: 8px; font-size: 11px; opacity: .8; }
+
+/* 日本語の問題文の読み上げ（2026-12-20） */
+.qsay { margin: 8px auto 0; display: block; min-height: 40px; padding: 6px 16px; border-radius: 999px; border: 1px solid #ffffff33; background: #ffffff14; color: inherit; font: inherit; font-size: 14px; font-weight: 700; }
+.qsay:disabled { opacity: .6; }

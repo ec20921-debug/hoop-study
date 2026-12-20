@@ -1504,7 +1504,7 @@ function calcAllowance(st, ym, today, cfg) {
       <div class="qbody">
         ${kind === 'weak' ? '<div class="boss"><span class="boss-e">👾</span><span class="boss-bar"><i></i></span><span class="boss-hp"></span></div>' : ''}
         <div class="shotclock"><svg width="76" height="76"><circle cx="38" cy="38" r="33" stroke="#26324f" stroke-width="7" fill="none"/><circle class="ring" cx="38" cy="38" r="33" stroke="#ff5a5a" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="207.3" stroke-dashoffset="0"/></svg><b>24</b></div>
-        <div class="qprompt"></div><div class="qmain"></div><div class="qhint"></div>
+        <div class="qprompt"></div><div class="qmain"></div><div class="qsayw"></div><div class="qhint"></div>
         <form class="qform" style="width:100%" autocomplete="off"><input class="qinput" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="send"><button class="btn big" style="margin-top:10px">SHOOT 🏀</button></form>
         <div class="choices"></div>
         <div class="judge"></div><div class="answer"></div>
@@ -1527,6 +1527,7 @@ function calcAllowance(st, ym, today, cfg) {
     }
     function show() {
       const q = qs[st.i];
+      if (typeof HoopTTS !== 'undefined') HoopTTS.stopAll();
       st.locked = false; st.qt0 = Date.now();
       bossDraw();
       q$('.qprog i').style.width = (st.i / qs.length) * 100 + '%';
@@ -1534,6 +1535,8 @@ function calcAllowance(st, ym, today, cfg) {
       q$('.qmain').innerHTML = q.main; q$('.qmain').classList.toggle('long', !!q.long);
       if (q.say && !q.noAuto) sayQ(q);
       q$('.qhint').textContent = q.hint || '';
+      // 日本語の問題文の読み上げ（2026-12-20）: 一問一答だけ。押したときだけ読む（自動では読まない・時間は止めない）
+      q$('.qsayw').innerHTML = q.type === 'qa' && !q.say && typeof HoopTTS !== 'undefined' && HoopTTS.canSpeak() ? '<button type="button" class="qsay" data-q="sayja">🔊 よむ</button>' : '';
       q$('.judge').textContent = ''; q$('.judge').className = 'judge';
       q$('.answer').textContent = '';
       const isText = !q.choices;
@@ -1669,6 +1672,7 @@ function calcAllowance(st, ym, today, cfg) {
       });
     }
     el.addEventListener('click', (e) => {
+      const sj = e.target.closest('[data-q="sayja"]'); if (sj) { const tx = q$('.qmain').textContent; sj.disabled = true; HoopTTS.sayJa(tx, { voice: 'mio' }).catch(() => 'none').then(() => { sj.disabled = false; }); return; }
       const lb = e.target.closest('[data-listen]'); if (lb) { const q = qs[st.i]; if (q && q.say) sayQ(q, lb.dataset.listen === 'slow'); return; }
       const c = e.target.closest('.choice'); if (c && !st.locked) { answer(c.dataset.c, c); return; }
       // まちがえた あとの 待ち時間は、画面を タップすると すぐ 次へ

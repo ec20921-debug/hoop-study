@@ -1084,12 +1084,12 @@ function calcAllowance(st, ym, today, cfg) {
     return `<div class="hs-call"><button class="hs-main" data-act="story" data-id="${st.id}"><span class="hs-e">📜</span><span class="hs-t"><b>${day().hs ? 'もう1話！' : '今日の'}歴史ストーリー 第${n}話</b><small>${st.e} ${esc(st.title)}</small><small class="hs-sub">約3分・おまけ ・ ${got}/${HIST_STORIES.length}話クリア</small></span><span class="gc-a">›</span></button>
       ${chips ? `<div class="hs-chips"><small>ほかの教科もお試し</small>${chips}</div>` : ''}</div>`;
   }
-  // 読み上げ（試作・2026-12-20）: URL に ?tts=1 をつけたときだけ、ストーリーの文に「🔊 読む」ボタンを出す。
-  // 本番の見た目・点・記録は変えない。声は chibi-tts（tts/tts.js）。押したときにはじめて声の準備をする。
-  function ttsTrial() {
-    try { return typeof HoopTTS !== 'undefined' && HoopTTS.supported() && /[?&]tts=1(&|$)/.test(location.search); } catch (e) { return false; }
+  // 日本語の読み上げ（2026-12-20）: 歴史ストーリーの文に「🔊 読む」。声は AIの声（chibi-tts）、だめなときはスマホの声（tts/tts.js）。
+  // 点・チケット・おこづかい・記録は変えない。英検の英語は今までどおりスマホの英語の声。
+  function ttsOn() {
+    try { return typeof HoopTTS !== 'undefined' && HoopTTS.canSpeak(); } catch (e) { return false; }
   }
-  const ttsBtn = () => (ttsTrial() ? '<button class="hs-say" data-hs="say" aria-label="読み上げる">🔊 読む</button>' : '');
+  const ttsBtn = () => (ttsOn() ? '<button class="hs-say" data-hs="say" aria-label="読み上げる">🔊 読む</button>' : '');
   function openStory(id) {
     if (!storyOn()) return;
     const st = HIST_STORIES.concat(subjStories()).find((x) => x.id === id); if (!st) return;
@@ -1144,11 +1144,10 @@ function calcAllowance(st, ym, today, cfg) {
           if (k === 'say') {
             const b = beats[i]; if (!b || typeof HoopTTS === 'undefined') return;
             t.disabled = true; t.textContent = '🔊 じゅんび中…';
-            HoopTTS.speak(b.s.replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ''), { voice: 'mio' })
-              .then(() => { t.textContent = '🔊 もう一回'; }).catch(() => { t.textContent = '🔇 読めなかった'; }).finally(() => { t.disabled = false; });
+            HoopTTS.sayJa(b.s, { voice: 'mio' }).catch(() => 'none').then((by) => { t.textContent = by === 'none' ? '🔇 読めなかった' : '🔊 もう一回'; t.disabled = false; });
             return;
           }
-          if (typeof HoopTTS !== 'undefined' && (k === 'close' || k === 'next')) HoopTTS.stop();
+          if (typeof HoopTTS !== 'undefined' && (k === 'close' || k === 'next')) HoopTTS.stopAll();
           if (k === 'close') { sfx.tap(); close(); render(); return; }
           if (k === 'next') { sfx.tap(); i++; draw(); return; }
           if (k === 'ans' && !answered) {
