@@ -1084,6 +1084,12 @@ function calcAllowance(st, ym, today, cfg) {
     return `<div class="hs-call"><button class="hs-main" data-act="story" data-id="${st.id}"><span class="hs-e">📜</span><span class="hs-t"><b>${day().hs ? 'もう1話！' : '今日の'}歴史ストーリー 第${n}話</b><small>${st.e} ${esc(st.title)}</small><small class="hs-sub">約3分・おまけ ・ ${got}/${HIST_STORIES.length}話クリア</small></span><span class="gc-a">›</span></button>
       ${chips ? `<div class="hs-chips"><small>ほかの教科もお試し</small>${chips}</div>` : ''}</div>`;
   }
+  // 読み上げ（試作・2026-12-20）: URL に ?tts=1 をつけたときだけ、ストーリーの文に「🔊 読む」ボタンを出す。
+  // 本番の見た目・点・記録は変えない。声は chibi-tts（tts/tts.js）。押したときにはじめて声の準備をする。
+  function ttsTrial() {
+    try { return typeof HoopTTS !== 'undefined' && HoopTTS.supported() && /[?&]tts=1(&|$)/.test(location.search); } catch (e) { return false; }
+  }
+  const ttsBtn = () => (ttsTrial() ? '<button class="hs-say" data-hs="say" aria-label="読み上げる">🔊 読む</button>' : '');
   function openStory(id) {
     if (!storyOn()) return;
     const st = HIST_STORIES.concat(subjStories()).find((x) => x.id === id); if (!st) return;
@@ -1100,10 +1106,10 @@ function calcAllowance(st, ym, today, cfg) {
     const nextBtn = (txt) => `<button class="btn big hs-next" data-hs="next">${txt || 'つぎへ ▶'}</button>`;
     let opts = [];
     const beatHtml = (b) => {
-      if (b.t === 'hook') return `<div class="hs-card hs-hook"><div class="hs-big">${b.e}</div><p>${esc(b.s)}</p></div>${nextBtn('はじめる ▶')}`;
-      if (b.t === 'say' || b.t === 'neta') return `<div class="hs-card${b.t === 'neta' ? ' hs-neta' : ''}">${b.t === 'neta' ? '<div class="hs-tag">💡 小ネタ</div>' : ''}<div class="hs-big">${b.e}</div><p>${esc(b.s)}</p></div>${nextBtn()}`;
+      if (b.t === 'hook') return `<div class="hs-card hs-hook"><div class="hs-big">${b.e}</div><p>${esc(b.s)}</p>${ttsBtn()}</div>${nextBtn('はじめる ▶')}`;
+      if (b.t === 'say' || b.t === 'neta') return `<div class="hs-card${b.t === 'neta' ? ' hs-neta' : ''}">${b.t === 'neta' ? '<div class="hs-tag">💡 小ネタ</div>' : ''}<div class="hs-big">${b.e}</div><p>${esc(b.s)}</p>${ttsBtn()}</div>${nextBtn()}`;
       const tag = b.recall ? `🔁 前の話「${esc(b.recall)}」の小ネタ、おぼえてる？` : b.neta ? '💡 小ネタクイズ' : '🤔 どうなった？ 予想してみよう';
-      return `<div class="hs-card hs-q"><div class="hs-tag">${tag}</div><p class="hs-qs">${esc(b.s)}</p>
+      return `<div class="hs-card hs-q"><div class="hs-tag">${tag}</div><p class="hs-qs">${esc(b.s)}</p>${ttsBtn()}
         <div class="hs-opts">${opts.map((o, k) => `<button class="hs-opt" data-hs="ans" data-k="${k}">${esc(o)}</button>`).join('')}</div><div class="hs-res"></div></div>`;
     };
     const endHtml = () => {
@@ -1135,6 +1141,14 @@ function calcAllowance(st, ym, today, cfg) {
         o.addEventListener('click', (e) => {
           const t = e.target.closest('[data-hs]'); if (!t) return;
           const k = t.dataset.hs;
+          if (k === 'say') {
+            const b = beats[i]; if (!b || typeof HoopTTS === 'undefined') return;
+            t.disabled = true; t.textContent = '🔊 じゅんび中…';
+            HoopTTS.speak(b.s.replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ''), { voice: 'mio' })
+              .then(() => { t.textContent = '🔊 もう一回'; }).catch(() => { t.textContent = '🔇 読めなかった'; }).finally(() => { t.disabled = false; });
+            return;
+          }
+          if (typeof HoopTTS !== 'undefined' && (k === 'close' || k === 'next')) HoopTTS.stop();
           if (k === 'close') { sfx.tap(); close(); render(); return; }
           if (k === 'next') { sfx.tap(); i++; draw(); return; }
           if (k === 'ans' && !answered) {

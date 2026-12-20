@@ -1106,3 +1106,7 @@ body.live-on #app, body.live-on .tabbar { pointer-events: none; }
 .hs-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .hs-keys span { padding: 4px 10px; border-radius: 999px; background: #ffffff18; font-size: 12px; }
 .hs-teaser { margin-top: 12px; font-size: 13px; color: var(--yellow); }
+
+/* 読み上げ（試作・2026-12-20、?tts=1 のときだけ出る） */
+.hs-say { margin-top: 10px; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: #ffffff14; color: inherit; font: inherit; font-size: 14px; font-weight: 700; }
+.hs-say:disabled { opacity: .6; }
