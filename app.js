@@ -2904,7 +2904,7 @@ function calcAllowance(st, ym, today, cfg) {
       q.combo = `${EK_NUM[at(item.chunks[K[0]])]} － ${EK_NUM[at(item.chunks[K[1]])]}`;
       const idx = q.chunks.map((_, i) => i); const pairs = [];
       idx.forEach((a) => idx.forEach((b) => { if (a !== b) { const s = `${EK_NUM[a]} － ${EK_NUM[b]}`; if (s !== q.combo) pairs.push(s); } }));
-      q.answer = q.combo; q.prompt = mock ? `${ekKeyLabel()}は？` : '順番にタップ';
+      q.answer = q.combo; q.prompt = mock ? `${ekKeyLabel()}は？` : '前から順番にタップ（1つずつ答え合わせ）';
       q.main = `<div class="ek-ja">${esc(item.ja)}</div>${mock ? `<div class="ek-chs">${q.chunks.map((c, i) => `<span>${EK_NUM[i]} ${esc(c)}</span>`).join('')}</div>` : ''}`;
       q.boxes = true; q.choices = shuffle([q.combo, ...shuffle(pairs).slice(0, 3)]);
       return q;
@@ -2962,7 +2962,7 @@ function calcAllowance(st, ym, today, cfg) {
     }
     function show() {
       const q = qs[st.i];
-      st.locked = true; st.qt0 = Date.now(); st.pick3 = [];
+      st.locked = true; st.qt0 = Date.now(); st.pick3 = []; st.r3miss = 0;
       setTimeout(() => { st.locked = false; }, 250);
       q$('.qprog i').style.width = (st.i / qs.length) * 100 + '%';
       q$('.qprompt').textContent = `${st.i + 1}/${qs.length} ・ ${EK_PARTS[q.part].icon} ${EK_PARTS[q.part].name} ・ ${q.prompt}`;
@@ -3081,13 +3081,25 @@ function calcAllowance(st, ym, today, cfg) {
       if (pk) {
         if (st.locked) return;
         // 大問3：タップで置く。もう一度タップで外す。全部そろったら答え合わせ
+        // 2026-12-22：1つずつ答え合わせ。ちがう語句は置かずに赤く光らせ、正しい語句を緑で教える（最後まで並べて順番を体で覚える）。
+        // 1回でもまちがえたら、その問題は不正解（今までと同じく「全部の順番が1回で合って正解」。1問1P は変えない）
         const i = Number(pk.dataset.pick); const q = qs[st.i];
-        const at = st.pick3.indexOf(i);
-        if (at >= 0) st.pick3.splice(at, 1); else { st.pick3.push(i); sfx.tap(); }
-        pk.classList.toggle('used', st.pick3.includes(i));
+        if (st.pick3.includes(i)) return;
+        const want = q.correctOrder[st.pick3.length];
+        if (i !== want) {
+          st.r3miss++; sfx.ng(); buzz(40);
+          pk.classList.add('ng'); setTimeout(() => pk.classList.remove('ng'), 600);
+          const good = el.querySelector(`[data-pick="${want}"]`); if (good) good.classList.add('ok');
+          const j = q$('.judge'); j.textContent = `${st.pick3.length + 1}番目は ちがうよ → 緑の語句`; j.className = 'judge ng';
+          return;
+        }
+        st.pick3.push(i); sfx.tap();
+        el.querySelectorAll('[data-pick]').forEach((b) => b.classList.remove('ok'));
+        pk.classList.add('used');
+        q$('.judge').textContent = ''; q$('.judge').className = 'judge';
         q$('.ek-box3').innerHTML = ekBoxes(q, st.pick3);
         if (st.pick3.length === q.chunks.length) {
-          const ok = st.pick3.every((v, n) => v === q.correctOrder[n]);
+          const ok = st.r3miss === 0;
           judge(ok, null);
           q$('.choices').innerHTML = `<div class="ek-combo">本番なら「${ekKeyLabel()}」＝ <b>${esc(q.combo)}</b></div>`;
         }
