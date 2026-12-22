@@ -75,7 +75,7 @@ function calcAllowance(st, ym, today, cfg) {
       wsr: {}, ex: {}, wy: {}, whyLv: {}, bld: {}, grad: 0, // 書いて答える練習（2026-12-13）：苦手の間隔復習・書いて正解した数・記述・英作文の段階・卒業した数
       missions: DEFAULT_MISSIONS.map((m) => ({ ...m })),
       test: { name: '後期期末テスト', date: '', checks: {} },
-      goals: {}, voices: [], voiceDays: {}, voiceWeek: '', cheerLog: [], startDate: todayStr(),
+      goals: {}, dream: { text: '', next: '' }, fun: {}, voices: [], voiceDays: {}, voiceWeek: '', cheerLog: [], startDate: todayStr(),
       milestones: {}, cheersSeen: [], lastCheer: null, lastSync: 0, syncError: null,
       timer: null, moneySeen: null, complete: '', beat: {}, badges: {}, chal: 0, recapSeen: '', boss: 0, fans: 0,
       ek: { g: EIKEN.grade || '', sr: {}, rc: {}, st: {}, mocks: {}, past: {}, checks: {}, scout: '', menus: 0, pass: '' },
@@ -667,7 +667,7 @@ function calcAllowance(st, ym, today, cfg) {
           <div class="tx"><div class="lb">${esc(m.label)}</div><div class="mt">${esc(m.sub)} ・ ${m.pts}P${ALLOWANCE.stdMissions.includes(m.id) ? '' : ' ・ おこづかい対象外'}</div>${m.id === 'kanji' && !done ? `<button class="kw-go" data-act="quiz" data-kind="kwrite">✍️ 漢字かき取り（アプリが${KANJI_WRITE_LEN}問出す）›</button>` : ''}</div>
           <button class="shoot-btn" data-act="mission" data-id="${esc(m.id)}">${done ? '✓ IN' : 'SHOOT'}</button></div>`;
     };
-    return header() + ekFirst() + (S.timer ? timerCard() : '') + coachBox() + (ekFirstOn() ? '' : gachaCall()) + histCall() + dayCard() + prepCard() + minLine() + liveHero() + `
+    return header() + dreamCard() + ekFirst() + funCard() + (S.timer ? timerCard() : '') + coachBox() + (ekFirstOn() ? '' : gachaCall()) + histCall() + dayCard() + prepCard() + minLine() + liveHero() + `
       <div class="status">
         <div class="st-streak"><span class="flame ${today ? '' : 'cold'}">🔥</span><b>${st}</b><small>日連続</small>${best > st && best >= 3 ? `<small class="st-best">ベスト${best}日</small>` : ''}</div>
         <div class="st-score"><span class="lbl">YOU</span><b class="sc">${d.pts}</b><span class="vs">VS</span><b class="sc away">${RIVAL.score}</b><span class="lbl"><i class="rv-e">${todayRival().e}</i>${esc(todayRival().name)}</span></div>
@@ -1076,6 +1076,62 @@ function calcAllowance(st, ym, today, cfg) {
     const d = hsState().done;
     return HIST_STORIES.find((x) => !d[x.id]) || HIST_STORIES.slice().sort((a, b) => (d[a.id] < d[b.id] ? -1 : d[a.id] > d[b.id] ? 1 : 0))[0];
   }
+  // ---------- 目指す姿（2026-12-22）：書いた姿から逆算して「きょうの1歩」を見せる。点・おこづかいは変えない ----------
+  const md = (ds) => `${+ds.slice(5, 7)}/${+ds.slice(8, 10)}`;
+  function dreamSteps() {
+    const t = todayStr(); const steps = [];
+    const menuLeft = ekFirstOn();
+    steps.push({ ic: '🏀', t: menuLeft ? '英検のきょうのメニュー（約7分）' : 'きょうのミッション', w: 'きょう', now: true });
+    const nx = (typeof EK_PAST_PLAN !== 'undefined' ? EK_PAST_PLAN : []).find((p) => p.from >= t && !ekPastDone(p.id));
+    if (nx) steps.push({ ic: '📝', t: `公式の過去問 ${EK_PAST_PLAN.indexOf(nx) + 1}回目`, w: md(nx.from) });
+    const left = ekLeft();
+    if (left >= 0) steps.push({ ic: '🎯', t: `${EIKEN.name} 本番`, w: `${md(EIKEN.date)}（${left ? `あと${left}日` : 'きょう！'}）` });
+    if (S.dream.next) steps.push({ ic: '💬', t: S.dream.next, w: 'つぎの目標' });
+    steps.push({ ic: '🌟', t: S.dream.text, w: '目指す姿' });
+    return steps;
+  }
+  function dreamCard() {
+    if (!S.dream || !S.dream.text) {
+      return `<button class="dr-empty" data-act="dream">🌟 <b>目指す姿</b>を書こう <small>どんな人になりたい？ おうちの人といっしょに ✏️</small></button>`;
+    }
+    const stepDone = ekFirstOn() ? false : (day().m || []).length > 0 || (ekLeft() >= 1 && ekMenuLeft().length === 0);
+    return `<div class="dr-card"><div class="dr-h">🌟 わたしの目指す姿<button class="dr-edit" data-act="dream" aria-label="書きかえる">✏️</button></div>
+      <div class="dr-big">${esc(S.dream.text)}</div>
+      <ul class="dr-ladder">${dreamSteps().map((x) => `<li class="${x.now ? 'now' : ''}"><i>${x.ic}</i><b>${esc(x.t)}</b><small>${esc(x.w)}</small></li>`).join('')}</ul>
+      <div class="dr-near">${stepDone ? '✅ きょうの1歩、できたね！ 目指す姿に近づいたよ' : '👣 きょうのメニューをやると、目指す姿に <b>1歩</b> 近づくよ'}</div></div>`;
+  }
+  function editDream() {
+    const t = prompt('目指す姿を書こう（例：英語で、海外の友だちとバスケの話ができる人）', S.dream.text || '');
+    if (t === null) return;
+    const n = prompt('目指す姿までの「つぎの目標」があれば（なくてもOK・例：春に海外の子とオンラインで話す）', S.dream.next || '');
+    S.dream = { text: String(t).trim().slice(0, 60), next: n === null ? (S.dream.next || '') : String(n).trim().slice(0, 40) };
+    save(); logEvent('dream', S.dream.text ? '目指す姿を書いた' : '目指す姿を消した', '', 0, {});
+    toast(S.dream.text ? '🌟 目指す姿をセットしたよ！' : '目指す姿を消したよ'); render();
+  }
+  // ---------- 今日は何が出るかな（2026-12-22）：日付で1つ。答えても点・チケット・おこづかいは変わらない ----------
+  function funToday() {
+    const t = todayStr(); const k = t.slice(5);
+    if (DAILY_FUN.byDate[k]) return DAILY_FUN.byDate[k];
+    const n = Math.floor(Date.parse(t + 'T00:00:00Z') / 864e5);
+    return DAILY_FUN.pool[((n % DAILY_FUN.pool.length) + DAILY_FUN.pool.length) % DAILY_FUN.pool.length];
+  }
+  function funCard() {
+    if (typeof DAILY_FUN === 'undefined') return '';
+    const f = funToday(); const pick = (S.fun || {})[todayStr()];
+    const opts = f.o.map((x, i) => {
+      const cls = pick == null ? '' : x === f.a ? 'ok' : i === pick ? 'ng' : 'dim';
+      return `<button class="fn-o ${cls}" data-act="fun" data-i="${i}"${pick == null ? '' : ' disabled'}>${esc(x)}</button>`;
+    }).join('');
+    const res = pick == null ? '' : `<div class="fn-m">${f.o[pick] === f.a ? '⭕ 正解！' : `正解は <b>${esc(f.a)}</b>。`} ${esc(f.m)}</div>`;
+    return `<div class="fn-card"><div class="fn-t">🎁 今日は何が出るかな？</div><div class="fn-h">${esc(f.h)}</div><div class="fn-q">${esc(f.q)}</div><div class="fn-os">${opts}</div>${res}</div>`;
+  }
+  function answerFun(i) {
+    const t = todayStr(); S.fun = S.fun || {}; if (S.fun[t] != null) return;
+    const f = funToday(); S.fun[t] = i; const ok = f.o[i] === f.a;
+    for (const k of Object.keys(S.fun)) if (diffDays(k, t) > 40) delete S.fun[k]; // 古い答えは消す（記録が大きくならないように）
+    save(); if (ok) { sfx.fanfare && sfx.fanfare(); } else { sfx.tap(); }
+    logEvent('fun', `今日は何が出るかな：${f.q}`, '', 0, { ok }); render();
+  }
   function histCall() {
     if (!storyOn() || ekFirstOn()) return '';
     const st = histNext(); const n = HIST_STORIES.indexOf(st) + 1; const d = hsState().done;
@@ -1299,6 +1355,7 @@ function calcAllowance(st, ym, today, cfg) {
     return header() + `
       <div class="sec-title"><h2>プレーヤー</h2><button class="btn ghost" data-tab="home">← もどる</button></div>
       <div class="set-item"><span>選手名</span><input class="inp grow" id="nick" value="${esc(S.nick)}" maxlength="12"><button class="btn" data-act="nick">保存</button></div>
+      <div class="set-item"><span>🌟</span><div class="grow">目指す姿<div class="note">${S.dream && S.dream.text ? esc(S.dream.text) : 'まだ書いていないよ'}</div></div><button class="btn ghost" data-act="dream">書く</button></div>
       <div class="set-item"><span class="grow">あそびかた・ランクのしくみ</span><button class="btn ghost" data-act="howto">見る</button></div>
       <div class="set-item"><span class="grow">効果音</span><button class="btn ghost" data-act="sound">${S.sound ? '🔊 ON' : '🔇 OFF'}</button></div>
       <div class="sec-title"><h2>ミッションの編集</h2><span>自分で決めてOK</span></div>
@@ -3908,6 +3965,8 @@ function calcAllowance(st, ym, today, cfg) {
     else if (act === 'quiz') { sfx.tap(); startQuiz(a.dataset.kind); }
     else if (act === 'socsum') { sfx.tap(); openSocSum(); }
     else if (act === 'story') { sfx.tap(); openStory(a.dataset.id); }
+    else if (act === 'dream') { sfx.tap(); editDream(); }
+    else if (act === 'fun') { answerFun(Number(a.dataset.i)); }
     else if (act === 'speak') { sfx.tap(); startSpeak(); }
     else if (act === 'omakase') { sfx.tap(); playKind(a.dataset.kind); }
     else if (act === 'rush') { sfx.tap(); startRush(a.dataset.mode); }
