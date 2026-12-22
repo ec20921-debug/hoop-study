@@ -4209,6 +4209,23 @@ function calcAllowance(st, ym, today, cfg) {
       </ol>
       <p class="note" style="text-align:center">※ このSafariの画面では使わないでね（記録が別々になっちゃうよ）</p></div>`;
   }
+  // おうちの人の指示による、タイマー時間の1回だけの直し（data.js の TIME_FIXES）
+  function applyTimeFixes() {
+    if (typeof TIME_FIXES === 'undefined' || !S) return;
+    S.fixes = S.fixes || {};
+    TIME_FIXES.forEach((f) => {
+      if (S.fixes[f.id]) return;
+      const d = S.days && S.days[f.date];
+      if (!d || !((d.tm || 0) >= f.minus)) return; // その日のタイマーが足りない端末では何もしない
+      const ptsOf = (m) => Math.min(TIMER.maxPts, Math.floor(m / TIMER.perPts));
+      const before = d.tm; const after = before - f.minus;
+      const dp = Math.max(0, ptsOf(before) - ptsOf(after));
+      d.tm = after; d.pts = Math.max(0, (d.pts || 0) - dp); S.xp = Math.max(0, S.xp - dp);
+      S.fixes[f.id] = Date.now();
+      save();
+      logEvent('fix', `紙の勉強タイマーを直した（${f.date} ${before}分→${after}分）`, '全教科', 0, { date: f.date, minus: f.minus, before, after, ptsMinus: dp });
+    });
+  }
   async function boot() {
     if (needsInstall()) { installGuide(); return; }
     if (!S) {
@@ -4219,6 +4236,7 @@ function calcAllowance(st, ym, today, cfg) {
       if (j && j.ok && j.state && j.state.v) { S = migrate(j.state); S.device = fresh.device; S.timer = null; delete S.summary; save(); toast('前のデータを復元したよ'); }
       else { S = fresh; S.seenUpdate = UPDATE_NOTE.id; save(); await onboarding(); await tutorial(); }
     }
+    applyTimeFixes();
     render();
     sessionBegin();
     // 先月のふり返り → アップデートのお知らせ の順に1つずつ出す
