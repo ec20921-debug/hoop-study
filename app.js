@@ -635,15 +635,33 @@ function calcAllowance(st, ym, today, cfg) {
   // 2026-12-16：英検メニューが 11/12 から開かれていなかった（本番 1/17）→ 本番の前の日まで、今日のメニューが残っている間は
   // ホームのいちばん上に「まず英検」を出す。ガチャへの1タップは英検のあと（表示だけ。点・チケット・おこづかいは変えない）
   const ekFirstOn = () => ekLeft() >= 1 && ekMenuLeft().length > 0;
+  // 2日以上あいて もどってきた日だけ、メニューの下に「単語だけ 10問（約2分）」を出す（2026-12-25 案）
+  // （表示だけ。その日にゲームかミッションを1つでもやったら消える。点・チケット・おこづかいは変えない）
+  function backDay() {
+    const t = todayStr(); const d = S.days[t] || {};
+    if ((d.m || []).length || (d.qk || []).length || d.tm || (d.ek && d.ek.done && d.ek.done.length)) return false;
+    const did = (ds) => { const x = S.days[ds]; return !!x && ((x.m || []).length > 0 || (x.qk || []).length > 0 || x.tm > 0 || x.pts > 0); };
+    return Object.keys(S.days).some((k) => k < t && did(k)) && !did(addDays(t, -1)) && !did(addDays(t, -2));
+  }
+  // 時間のかかる1本（公式の過去問 → 模試 の順）。1つだけ出す
+  // 2026-12-26：ミニ模試が残っていると過去問の日が出ず、メニューを終えると両方消えていた → 過去問を先にし、メニューのあとも残す
+  function ekHeavy() {
+    const p = ekPastDue(); if (p) return { icon: '📄', name: `公式の過去問 ${p.n}`, today: p.from === todayStr(), at: 'data-tab="eiken"', sub: '英検カップの「公式の過去問」から' };
+    const m = ekMockDue(); return m ? { icon: '🏟️', name: m.name, today: m.from === todayStr(), at: `data-act="ekmock" data-id="${m.id}"`, sub: '約20分' } : null;
+  }
+  function ekHeavyCard() {
+    const h = ekHeavy(); if (!h || ekFirstOn()) return '';
+    return `<button class="gachacall" ${h.at}><span class="gc-e">${h.icon}</span><span class="gc-t"><b>${h.today ? '今日は' : '次は'} ${esc(h.name)}</b><small>本番まで あと${ekLeft()}日 ・ ${esc(h.sub)}</small></span><span class="gc-a">›</span></button>`;
+  }
   function ekFirst() {
     if (!ekFirstOn()) return '';
-    const left = ekLeft(); const m = ekMenu(); const due = ekMockDue();
+    const left = ekLeft(); const m = ekMenu(); const heavy = ekHeavy();
     const items = m.m.map((s, i) => `${m.done.includes(i) ? '✓' : '①②③'[i]}${ekSlotName(s)}`).join(' ');
     return `<div class="ek-first"><div class="ekf-h">🏆 きょうは まず英検<span>本番まで あと <b>${left}</b> 日</span></div>
       <div class="ekf-s">${S.ek.scout ? `${esc(items)}（${m.done.length}/${m.m.length}）・ 約7分` : `まず今の力をチェック ・ ${ekScoutN()}問・約6分`}</div>
       <button class="btn big" data-act="ekgo">${m.done.length ? '▶ つづきから' : '▶ 英検 START'}</button>
-      ${due ? `<button class="btn ghost ekf-mock" data-act="ekmock" data-id="${due.id}">🏟️ ${esc(due.name)}もやる（約20分）</button>` : ''}
-      ${!due && ekPastDue() ? `<button class="btn ghost ekf-mock" data-tab="eiken">📄 公式の過去問 ${esc(ekPastDue().n)}の日（英検カップへ）</button>` : ''}
+      ${S.ek.scout && backDay() ? '<button class="btn ekf-mock" data-act="ekmore" data-kind="w">🃏 おかえり！ まず単語だけ 10問（約2分）</button>' : ''}
+      ${heavy ? `<button class="btn ghost ekf-mock" ${heavy.at}>${heavy.icon} ${heavy.today ? '今日は' : '次は'} ${esc(heavy.name)}（${esc(heavy.sub)}）</button>` : ''}
       <small class="ekf-n">終わったら、いつものミッションとガチャへ 🏀</small></div>`;
   }
   function viewHome() {
@@ -667,7 +685,7 @@ function calcAllowance(st, ym, today, cfg) {
           <div class="tx"><div class="lb">${esc(m.label)}</div><div class="mt">${esc(m.sub)} ・ ${m.pts}P${ALLOWANCE.stdMissions.includes(m.id) ? '' : ' ・ おこづかい対象外'}</div>${m.id === 'kanji' && !done ? `<button class="kw-go" data-act="quiz" data-kind="kwrite">✍️ 漢字かき取り（アプリが${KANJI_WRITE_LEN}問出す）›</button>` : ''}</div>
           <button class="shoot-btn" data-act="mission" data-id="${esc(m.id)}">${done ? '✓ IN' : 'SHOOT'}</button></div>`;
     };
-    return header() + dreamCard() + ekFirst() + funCard() + (S.timer ? timerCard() : '') + coachBox() + (ekFirstOn() ? '' : gachaCall()) + histCall() + dayCard() + prepCard() + minLine() + liveHero() + `
+    return header() + dreamCard() + ekFirst() + ekHeavyCard() + funCard() + (S.timer ? timerCard() : '') + coachBox() + (ekFirstOn() ? '' : gachaCall()) + histCall() + dayCard() + prepCard() + minLine() + liveHero() + `
       <div class="status">
         <div class="st-streak"><span class="flame ${today ? '' : 'cold'}">🔥</span><b>${st}</b><small>日連続</small>${best > st && best >= 3 ? `<small class="st-best">ベスト${best}日</small>` : ''}</div>
         <div class="st-score"><span class="lbl">YOU</span><b class="sc">${d.pts}</b><span class="vs">VS</span><b class="sc away">${RIVAL.score}</b><span class="lbl"><i class="rv-e">${todayRival().e}</i>${esc(todayRival().name)}</span></div>
@@ -1915,9 +1933,11 @@ function calcAllowance(st, ym, today, cfg) {
       clearInterval(st.timer);
       st.left = CLOCK;
       const ring = q$('.ring'); const num = q$('.shotclock b');
-      const t0 = Date.now();
+      let t0 = Date.now(); let last = t0;
       st.timer = setInterval(() => {
-        const left = Math.max(0, CLOCK - (Date.now() - t0) / 1000);
+        // アプリを離れていた間・「やめる？」の窓が出ていた間は時計を止める（もどったら時間切れで✕、にしない）
+        const now = Date.now(); if (document.hidden || now - last > 1000) t0 += now - last; last = now;
+        const left = Math.max(0, CLOCK - (now - t0) / 1000);
         ring.style.strokeDashoffset = String(207.3 * (1 - left / CLOCK));
         num.textContent = Math.ceil(left);
         if (left <= 0) { clearInterval(st.timer); answer(null); }
@@ -2157,7 +2177,7 @@ function calcAllowance(st, ym, today, cfg) {
     logEvent('quiz', quizName(kind), soc ? '社会' : '国語', 0, { kind, n: qs.length, ok, miss: miss.map((w) => w[0]), sec: Math.round((Date.now() - t0) / 1000) });
     const hasM = !soc && S.missions.some((m) => m.id === 'kanji'); const done = (S.days[todayStr()] || { m: [] }).m.includes('kanji');
     // 先にミッションを SHOOT（結果画面のまま閉じられても、ミッションは入るように）
-    if (hasM && !done) await onMission('kanji');
+    if (hasM && !done) await onMission('kanji', true); // 書き終わったあとなので「今からやる？」は聞かない
     if (ok === qs.length) { sfx.fanfare(); confetti(160); } else sfx.coin();
     let goBoss = false;
     await overlay(`<div class="qbody result" style="max-width:420px">
@@ -2630,8 +2650,10 @@ function calcAllowance(st, ym, today, cfg) {
     });
     sfx.buzzer();
     next();
+    let last = Date.now();
     st.timer = setInterval(() => {
-      const ms = st.end - Date.now(); const sec = Math.ceil(ms / 1000);
+      const now = Date.now(); if (document.hidden || now - last > 1000) st.end += now - last; last = now; // 離れていた間は止める
+      const ms = st.end - now; const sec = Math.ceil(ms / 1000);
       if (ms <= 0) { q$('.rush-t').textContent = '0'; finish(false); return; }
       q$('.rush-t').textContent = sec;
       q$('.rush-bar i').style.width = Math.max(0, (ms / (RUSH.sec * 1000)) * 100) + '%';
@@ -2724,6 +2746,19 @@ function calcAllowance(st, ym, today, cfg) {
     parts.forEach((p) => { const r = ekRate(p); if (r != null && r < low) { low = r; worst = p; } });
     return worst;
   }
+  // 今やると本番の点がいちばん伸びる大問（本番の問題数 ×（9割 − 今の正答率））。前の日に出したものは続けない（2026-12-26）
+  // それまでは「正答率がいちばん低い大問」だけを毎回出していたので、本番5問の大問2・3にかたより、問題数の多い大問1やリスニングが後回しになっていた
+  function ekBest(parts, ds) {
+    const prev = Object.keys(S.days).filter((k) => k < ds && S.days[k].ek).sort().pop();
+    const last = prev ? S.days[prev].ek.m.map((s) => s.k) : [];
+    let best = null; let top = -1;
+    parts.forEach((p) => {
+      if (last.includes(p) && parts.length > 1) return;
+      const r = ekRate(p); const v = EIKEN.counts[p] * Math.max(0.02, 0.9 - (r == null ? 0.5 : r));
+      if (v > top) { top = v; best = p; }
+    });
+    return best;
+  }
   function ekBuildMenu(ds) {
     const left = diffDays(ds, EIKEN.date);
     if (left <= 0) return { m: [], done: [] };
@@ -2732,10 +2767,11 @@ function calcAllowance(st, ym, today, cfg) {
     // 基礎練・戦術練習は順番どおり（3日に1回だけ苦手を優先）。練習試合からは苦手を優先
     const useWeak = i >= 2 || num % 3 === 0;
     const pickOf = (list, parts) => (useWeak && ekWeakest(parts)) || list[num % list.length];
-    const rk = pickOf(ph.read, ekParts('r')); const lk = pickOf(ph.listen, ekParts('l'));
+    const rk = i >= 2 ? ekBest(ekParts('r'), ds) : pickOf(ph.read, ekParts('r')); const lk = i >= 2 ? ekBest(ekParts('l'), ds) : pickOf(ph.listen, ekParts('l'));
     // 大問4（長文）は文章1つ（2〜5問）
     if (left === 1) return { m: [{ k: 'w', n: 5 }, { k: rk, n: rk === 'r4' ? 1 : 3 }, { k: lk, n: 2 }], done: [] };
-    return { m: [{ k: 'w', n: ph.words }, { k: rk, n: rk === 'r4' ? 1 : 5 }, { k: lk, n: 3 }], done: [] };
+    // 練習試合からは、本番の半分がリスニングなので 4問ずつにそろえる（大問4の日だけ全部で1問ふえる。ほかの日の合計は前と同じ）
+    return { m: [{ k: 'w', n: ph.words }, { k: rk, n: rk === 'r4' ? 1 : i >= 2 ? 4 : 5 }, { k: lk, n: i >= 2 ? 4 : 3 }], done: [] };
   }
   // 実力チェックの問題数（大問4は短い掲示＝2問）
   const ekScoutN = () => Object.entries(EK_SCOUT).reduce((a, [k, n]) => a + (k === 'r4' ? n * 2 : n), 0);
@@ -3283,7 +3319,7 @@ function calcAllowance(st, ym, today, cfg) {
   }
   function ekMockReading(def, items, min) {
     const qs = items.map((it) => ekBuild(it, true));
-    const picks = qs.map(() => null); let i = 0; const t0 = Date.now(); const end = t0 + min * 60000; let ended = false;
+    const picks = qs.map(() => null); let i = 0; const t0 = Date.now(); let end = t0 + min * 60000; let last = t0; let ended = false;
     const el = document.createElement('div'); el.className = 'ov ek-ov';
     el.style.background = 'radial-gradient(circle at 50% 30%, #1b2a55, #05070d)';
     el.innerHTML = `<div class="quiz"><div class="qhead"><button class="qclose" data-m="quit">✕ やめる</button><div class="qprog"><i></i></div><div class="combo ek-time"></div></div>
@@ -3310,7 +3346,9 @@ function calcAllowance(st, ym, today, cfg) {
       ekMockResult(def, 'r', res);
     }
     const tm = setInterval(() => {
-      const left = Math.max(0, end - Date.now()); const s = Math.ceil(left / 1000);
+      // 模試の途中でアプリを離れた間は時計を止める（もどったら白紙のまま提出、にしない）
+      const now = Date.now(); if (document.hidden || now - last > 2000) end += now - last; last = now;
+      const left = Math.max(0, end - now); const s = Math.ceil(left / 1000);
       const box = q$('.ek-time'); if (box) box.textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
       if (left <= 0) { toast('時間になったよ！ ここまでで採点するね'); submit(); }
     }, 500);
@@ -3738,13 +3776,13 @@ function calcAllowance(st, ym, today, cfg) {
       S.cheerLog = S.cheerLog.slice(-30);
       save();
       logEvent('cheer_read', c.text, '', 0, { id: c.id, tickets: tk });
-      render();
+      if (!typing()) render();
       sfx.fanfare(); confetti(120);
       await overlay(`<div style="font-size:64px">📣</div><div class="lvup-name" style="margin:10px 0">おうちからエール！</div>
         <div class="cheer" style="max-width:340px;font-size:16px">${esc(c.text)}</div>
         ${tk ? `<div class="newtag">ガチャチケット +${tk} 🎟️</div>` : ''}`, { lockMs: 1200 });
     }
-    S.cheersSeen = S.cheersSeen.slice(-200); save(); render();
+    S.cheersSeen = S.cheersSeen.slice(-200); save(); if (!typing()) render();
   }
 
   // ---------- 声を送る ----------
@@ -3845,9 +3883,15 @@ function calcAllowance(st, ym, today, cfg) {
   }
   // iPhone は タップの 中で 1回 声を 出しておかないと、あとから 自動で 始まる ゲームの 読み上げが 鳴らないことがある
   function liveUnlock() { try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { /* noop */ } }
-  function liveStart() {
+  async function liveStart() {
     if (LIVE || document.querySelector('.ov')) return;
     liveUnlock();
+    // 紙のタイマーが動いている間はゲームの時間が入らない。止め忘れのまま試合をして0分にならないように、先に止める
+    if (S.timer) {
+      if (!confirm('紙の勉強タイマーが動いているよ。止めてから試合にする？')) return;
+      await stopTimer();
+      if (S.timer || LIVE || document.querySelector('.ov')) return;
+    }
     sfx.buzzer();
     LIVE = { n: 0, songs: 0, fans: 0, gain: 0, q: liveSetlist(true), cur: null, pending: null, boss: 0, sinceEk: 0, ekn: 0, venueUp: null, t0: Date.now(), sec0: liveSec() };
     liveHud(); liveNext();
@@ -4042,15 +4086,18 @@ function calcAllowance(st, ym, today, cfg) {
       const keep = { nick: S.nick, device: S.device, seenUpdate: S.seenUpdate }; S = freshState(); Object.assign(S, keep); save(); logEvent('reset', 'リセット', '', 0, {}); render();
     }
   });
+  // 画面に文字を入れている途中（公式の過去問の点・目標・ニックネームなど）は、もどった時に描き直さない（入力が消えるため）
+  const typing = () => [...document.querySelectorAll('#app input, #app textarea, #app select')].some((x) => x === document.activeElement || (x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked : x.tagName !== 'SELECT' && x.value !== x.defaultValue));
   document.addEventListener('visibilitychange', () => {
     if (!S) return;
     if (document.visibilityState !== 'visible' && !ekMockAudio) ekStopAudio();
     if (document.visibilityState === 'visible') {
-      sessionBegin(); if (tab !== 'voice') render(); flush(); checkCheers(); syncBank();
+      sessionBegin(); if (tab !== 'voice' && !typing()) render(); flush(); checkCheers(); syncBank();
       // 開いたままで月がかわった時も、先月のふり返りを1回だけ出す
       const rc = recapDue(); if (rc && !document.querySelector('.ov')) monthRecap(rc);
     }
-    else { sessionEnd(); flush(); }
+    // 勉強の秒数は10秒ごとの保存なので、離れる時にも保存する（まだ1回も保存していない時＝前のデータの復元を待っている間は保存しない）
+    else { if (localStorage.getItem(LS_KEY)) save(); sessionEnd(); flush(); }
   });
   addEventListener('pagehide', () => { if (S) { sessionEnd(); flush(); } });
   addEventListener('online', flush);
@@ -4307,6 +4354,7 @@ function calcAllowance(st, ym, today, cfg) {
     checkCheers();
     syncBank();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    setTimeout(ekPreload, 5000); // リスニングの絵は、開いた時に保存しておく（圏外でも出るように）
   }
   boot();
 })();

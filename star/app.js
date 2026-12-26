@@ -1517,9 +1517,11 @@ function calcAllowance(st, ym, today, cfg) {
       clearInterval(st.timer);
       st.left = CLOCK;
       const ring = q$('.ring'); const num = q$('.shotclock b');
-      const t0 = Date.now();
+      let t0 = Date.now(); let last = t0;
       st.timer = setInterval(() => {
-        const left = Math.max(0, CLOCK - (Date.now() - t0) / 1000);
+        // アプリを離れていた間・「やめる？」の窓が出ていた間は時計を止める（もどったら時間切れで✕、にしない）
+        const now = Date.now(); if (document.hidden || now - last > 1000) t0 += now - last; last = now;
+        const left = Math.max(0, CLOCK - (now - t0) / 1000);
         ring.style.strokeDashoffset = String(207.3 * (1 - left / CLOCK));
         num.textContent = Math.ceil(left);
         if (left <= 0) { clearInterval(st.timer); answer(null); }
@@ -2458,8 +2460,10 @@ function calcAllowance(st, ym, today, cfg) {
     });
     sfx.buzzer();
     next();
+    let last = Date.now();
     st.timer = setInterval(() => {
-      const ms = st.end - Date.now(); const sec = Math.ceil(ms / 1000);
+      const now = Date.now(); if (document.hidden || now - last > 1000) st.end += now - last; last = now; // 離れていた間は止める
+      const ms = st.end - now; const sec = Math.ceil(ms / 1000);
       if (ms <= 0) { q$('.rush-t').textContent = '0'; finish(false); return; }
       q$('.rush-t').textContent = sec;
       q$('.rush-bar i').style.width = Math.max(0, (ms / (RUSH.sec * 1000)) * 100) + '%';
@@ -2694,13 +2698,13 @@ function calcAllowance(st, ym, today, cfg) {
       S.cheerLog = S.cheerLog.slice(-30);
       save();
       logEvent('cheer_read', c.text, '', 0, { id: c.id, tickets: tk });
-      render();
+      if (!typing()) render();
       sfx.fanfare(); confetti(120);
       await overlay(`<div style="font-size:64px">📣</div><div class="lvup-name" style="margin:10px 0">おうちからエール！</div>
         <div class="cheer" style="max-width:340px;font-size:16px">${esc(c.text)}</div>
         ${tk ? `<div class="newtag">ガチャチケット +${tk} 🎟️</div>` : ''}`, { lockMs: 1200 });
     }
-    S.cheersSeen = S.cheersSeen.slice(-200); save(); render();
+    S.cheersSeen = S.cheersSeen.slice(-200); save(); if (!typing()) render();
   }
 
   // ---------- 声を送る ----------
@@ -2832,9 +2836,15 @@ function calcAllowance(st, ym, today, cfg) {
   }
   // iPhone は タップの 中で 1回 声を 出しておかないと、あとから 自動で 始まる ゲームの 読み上げが 鳴らないことがある
   function liveUnlock() { try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { /* noop */ } }
-  function liveStart() {
+  async function liveStart() {
     if (LIVE || document.querySelector('.ov')) return;
     liveUnlock();
+    // かみの タイマーが うごいている間は ゲームの じかんが 入らない。止めわすれのまま ライブをして 0分に ならないように、先に 止める
+    if (S.timer) {
+      if (!confirm('べんきょうの タイマーが うごいているよ。とめてから ライブに する？')) return;
+      await stopTimer();
+      if (S.timer || LIVE || document.querySelector('.ov')) return;
+    }
     sfx.fanfare();
     LIVE = { n: 0, songs: 0, fans: 0, gain: 0, items: [], itemNew: [], q: liveSetlist(true), cur: null, pending: null, boss: 0, venueUp: null, t0: Date.now(), sec0: liveSec() };
     liveHud(); liveNext();
@@ -3008,14 +3018,17 @@ function calcAllowance(st, ym, today, cfg) {
       const keep = { nick: S.nick, device: S.device, seenUpdate: S.seenUpdate }; S = freshState(); Object.assign(S, keep); save(); logEvent('reset', 'リセット', '', 0, {}); render();
     }
   });
+  // 画面に文字を入れている途中（公式の過去問の点・目標・ニックネームなど）は、もどった時に描き直さない（入力が消えるため）
+  const typing = () => [...document.querySelectorAll('#app input, #app textarea, #app select')].some((x) => x === document.activeElement || (x.type === 'checkbox' || x.type === 'radio' ? x.checked !== x.defaultChecked : x.tagName !== 'SELECT' && x.value !== x.defaultValue));
   document.addEventListener('visibilitychange', () => {
     if (!S) return;
     if (document.visibilityState === 'visible') {
-      sessionBegin(); if (tab !== 'voice') render(); flush(); checkCheers(); syncBank();
+      sessionBegin(); if (tab !== 'voice' && !typing()) render(); flush(); checkCheers(); syncBank();
       // ひらいたままで 月が かわった時も、先月の ふりかえりを 1回だけ 出す
       const rc = recapDue(); if (rc && !document.querySelector('.ov')) monthRecap(rc);
     }
-    else { sessionEnd(); flush(); }
+    // 勉強の秒数は10秒ごとの保存なので、離れる時にも保存する（まだ1回も保存していない時＝前のデータの復元を待っている間は保存しない）
+    else { if (localStorage.getItem(LS_KEY)) save(); sessionEnd(); flush(); }
   });
   addEventListener('pagehide', () => { if (S) { sessionEnd(); flush(); } });
   addEventListener('online', flush);
